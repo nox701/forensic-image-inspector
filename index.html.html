@@ -1,0 +1,2294 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Metadata Scrubber</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- exifr EXIF Parser Library via jsDelivr CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/exifr/dist/full.umd.js"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind Configuration -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Header Section -->
+    <header class="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md sticky top-0 z-10">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <!-- Brand Identity -->
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-inner">
+                    <!-- Shield Check SVG Icon -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                        <path d="m9 12 2 2 4-4"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-semibold tracking-tight text-slate-100">Privacy Metadata Scrubber</h1>
+                </div>
+            </div>
+
+            <!-- Local Processing Indicator Badge -->
+            <div class="flex items-center space-x-2 text-xs font-medium text-slate-400 bg-slate-800/60 px-3 py-1.5 rounded-full border border-slate-700/60">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span class="hidden sm:inline">100% Client-Side</span>
+                <span class="sm:hidden">Local</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 flex flex-col justify-center">
+        
+        <!-- Custom Error / Notification Banner (Replaces alert) -->
+        <div id="errorBanner" class="hidden mb-6 p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-sm flex items-center justify-between transition-all">
+            <div class="flex items-center space-x-3">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-rose-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+                <span id="errorMessage">Invalid file format. Please upload a JPG or PNG image.</span>
+            </div>
+            <button id="dismissErrorBtn" type="button" class="text-rose-400 hover:text-rose-200 p-1 rounded-lg transition-colors" aria-label="Dismiss error">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Drag & Drop Upload Box -->
+        <div id="dropZone" tabindex="0" role="button" aria-label="Upload JPG, PNG, HEIC, or PDF file"
+             class="group relative w-full rounded-2xl border-2 border-dashed border-slate-700/80 bg-slate-900/40 hover:bg-slate-900/80 hover:border-emerald-500/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 transition-all duration-200 cursor-pointer p-8 sm:p-14 flex flex-col items-center justify-center text-center shadow-lg">
+            
+            <!-- Hidden File Input -->
+            <input type="file" id="fileInput" accept="image/jpeg, image/png, image/heic, image/heif, application/pdf, .jpg, .jpeg, .png, .heic, .heif, .pdf" class="hidden" />
+
+            <!-- Upload Icon Circle -->
+            <div class="w-16 h-16 rounded-2xl bg-slate-800/80 group-hover:bg-emerald-500/10 border border-slate-700 group-hover:border-emerald-500/30 flex items-center justify-center mb-5 transition-colors duration-200">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-slate-400 group-hover:text-emerald-400 transition-colors duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+            </div>
+
+            <!-- Upload Instructions -->
+            <h2 class="text-lg sm:text-xl font-semibold text-slate-100 mb-2">
+                Drop your file here, or <span class="text-emerald-400 group-hover:underline">browse</span>
+            </h2>
+            <p class="text-sm text-slate-400 max-w-md mb-5">
+                Select an image or PDF document to inspect hidden EXIF, GPS, and forensic traces. Everything runs locally on your device.
+            </p>
+
+            <!-- Supported Formats Pill -->
+            <div class="inline-flex flex-wrap items-center justify-center gap-2 text-xs font-medium text-slate-400 bg-slate-800/80 px-3.5 py-1.5 rounded-lg border border-slate-700/70">
+                <span>Supported formats:</span>
+                <span class="text-slate-200 font-semibold">JPG</span>
+                <span class="text-slate-600">•</span>
+                <span class="text-slate-200 font-semibold">PNG</span>
+                <span class="text-slate-600">•</span>
+                <span class="text-slate-200 font-semibold">HEIC</span>
+                <span class="text-slate-600">•</span>
+                <span class="text-slate-200 font-semibold">PDF</span>
+            </div>
+
+            <!-- Demo Photo Trigger -->
+            <div class="mt-6 pt-5 border-t border-slate-800/80 w-full max-w-xs flex flex-col items-center">
+                <button id="demoPhotoBtn" type="button"
+                        class="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700/90 text-emerald-400 hover:text-emerald-300 text-xs sm:text-sm font-medium border border-slate-700 hover:border-emerald-500/40 transition-all shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                        <circle cx="12" cy="13" r="3"/>
+                    </svg>
+                    <span>Test with Demo Photo</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Uploaded Photo Preview & Metadata Inspector Area (Hidden initially) -->
+        <section id="previewSection" class="hidden w-full rounded-2xl bg-slate-900/70 border border-slate-800 p-5 sm:p-7 shadow-xl transition-all duration-300">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 mb-6 border-b border-slate-800">
+                <div>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Loaded Image &amp; Scan Report</span>
+                    <h3 class="text-lg font-semibold text-slate-100 mt-0.5">Photo Preview &amp; EXIF Metadata Inspector</h3>
+                </div>
+                <button id="resetBtn" type="button" 
+                        class="self-start sm:self-auto inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium border border-slate-700 transition-colors cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                    </svg>
+                    <span>Upload Another</span>
+                </button>
+            </div>
+
+            <!-- Privacy Risk Banner -->
+            <div id="riskBanner" class="mb-6 p-4 sm:p-5 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-950/70 border-slate-800">
+                <div class="flex items-start space-x-3.5">
+                    <div id="riskIconContainer" class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5">
+                        <!-- Dynamically populated icon -->
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="riskBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide">
+                                Scanning...
+                            </span>
+                            <h4 id="riskTitle" class="text-sm sm:text-base font-semibold text-slate-100">Analyzing embedded metadata...</h4>
+                        </div>
+                        <p id="riskSummary" class="text-xs sm:text-sm text-slate-400 mt-1 leading-relaxed">
+                            Inspecting image headers for hidden EXIF, GPS, and device tags.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Preview Grid: Image Thumbnail + File Metadata -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+                <!-- Image / Document Preview Frame -->
+                <div class="md:col-span-6 bg-slate-950/90 rounded-xl border border-slate-800/90 p-3 flex items-center justify-center overflow-hidden min-h-[240px] sm:min-h-[300px]">
+                    <img id="imagePreview" src="" alt="Uploaded preview" class="max-h-72 sm:max-h-80 w-auto max-w-full rounded-lg object-contain shadow-md" />
+                    <div id="nonImagePreview" class="hidden flex flex-col items-center justify-center text-center p-6 space-y-3">
+                        <div id="nonImageIcon" class="w-16 h-16 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <p id="nonImageLabel" class="text-sm font-semibold text-slate-200">PDF Document Loaded</p>
+                            <p id="nonImageSublabel" class="text-xs text-slate-400 mt-1">Binary stream &amp; dictionary metadata extracted</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- File Info Panel -->
+                <div class="md:col-span-6 flex flex-col space-y-3.5">
+                    <!-- File Name Card -->
+                    <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                        <span class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-1">File Name</span>
+                        <p id="fileNameDisplay" class="text-sm sm:text-base font-medium text-slate-100 break-all">—</p>
+                    </div>
+
+                    <!-- File Size & Resolution Row -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                            <span class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-1">File Size</span>
+                            <div class="flex items-baseline space-x-2">
+                                <p id="fileSizeDisplay" class="text-sm sm:text-base font-semibold text-emerald-400">—</p>
+                                <span id="fileTypeBadge" class="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700 uppercase">—</span>
+                            </div>
+                        </div>
+
+                        <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                            <span id="resolutionLabel" class="block text-xs font-medium text-slate-400 uppercase tracking-wider mb-1">Image Resolution</span>
+                            <p id="resolutionDisplay" class="text-sm sm:text-base font-semibold text-slate-100">—</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- EXIF Metadata & Privacy Threat Breakdown -->
+            <div class="mt-7 pt-6 border-t border-slate-800">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h4 id="metadataSectionTitle" class="text-sm sm:text-base font-semibold text-slate-100">Extracted EXIF Tags &amp; Privacy Threat Analysis</h4>
+                        <p id="metadataSectionSubtitle" class="text-xs text-slate-400 mt-0.5">Detailed breakdown of hidden information embedded inside this file.</p>
+                    </div>
+                </div>
+
+                <div id="metadataCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Dynamically populated EXIF / PDF cards -->
+                </div>
+            </div>
+
+            <!-- Step 3: Digital Forensics & Hidden Data Extractor Module -->
+            <div id="forensicsModule" class="mt-8 pt-7 border-t border-slate-800 space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <div class="inline-flex items-center space-x-2 text-xs font-semibold uppercase tracking-wider text-cyan-400 mb-1">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                            </svg>
+                            <span>Step 3 • Digital Forensics Suite</span>
+                        </div>
+                        <h4 class="text-base sm:text-lg font-semibold text-slate-100">Digital Forensics &amp; Hidden Data Extractor</h4>
+                        <p class="text-xs text-slate-400 mt-0.5">Deep binary inspection, cryptographic integrity hashing, and physical location intelligence.</p>
+                    </div>
+
+                    <!-- Save Forensic Evidence Report Button -->
+                    <button id="downloadReportBtn" type="button"
+                            class="self-start sm:self-auto inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 hover:text-cyan-200 text-sm font-semibold border border-cyan-500/40 transition-all shadow-sm cursor-pointer">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/>
+                            <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        <span>Save Forensic Evidence Report (.TXT)</span>
+                    </button>
+                </div>
+
+                <!-- 1. Interactive Location Viewer (Shown when GPS is detected) -->
+                <div id="locationViewerPanel" class="hidden p-5 rounded-xl bg-rose-950/25 border border-rose-500/40 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-start space-x-3.5">
+                            <div class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0 mt-0.5">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <div class="flex items-center space-x-2">
+                                    <span class="text-xs font-bold uppercase tracking-wider text-rose-400">Interactive Location Viewer</span>
+                                </div>
+                                <h5 class="text-sm sm:text-base font-semibold text-slate-100 mt-0.5">Physical Location Exposure Warning</h5>
+                                <p id="locationCoordsDetail" class="text-xs font-mono text-rose-300 mt-1">Coordinates: —</p>
+                                <p class="text-xs sm:text-sm text-slate-300 mt-1.5 leading-relaxed">
+                                    <strong>Threat Alert:</strong> Anyone with access to this file can plot these exact coordinates on a map to pinpoint your home, office, or daily movements down to a few meters.
+                                </p>
+                            </div>
+                        </div>
+
+                        <a id="openMapLink" href="#" target="_blank" rel="noopener noreferrer"
+                           class="self-start sm:self-center shrink-0 inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-semibold shadow-md transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>
+                                <line x1="8" y1="2" x2="8" y2="18"/>
+                                <line x1="16" y1="6" x2="16" y2="22"/>
+                            </svg>
+                            <span>Open Exact Location on Map</span>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- 3. SHA-256 Digital Fingerprint -->
+                <div class="p-4 sm:p-5 rounded-xl bg-slate-950/70 border border-slate-800/90">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                        <div class="flex items-center space-x-2 text-slate-300">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                            </svg>
+                            <span class="text-xs font-semibold uppercase tracking-wider">SHA-256 Digital Fingerprint (Forensic Integrity)</span>
+                        </div>
+                        <button id="copyHashBtn" type="button"
+                                class="self-start sm:self-auto inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition-colors cursor-pointer">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                            </svg>
+                            <span id="copyHashText">Copy Hash</span>
+                        </button>
+                    </div>
+                    <p id="sha256Display" class="font-mono text-xs sm:text-sm text-cyan-300 bg-slate-900/90 px-3.5 py-2.5 rounded-lg border border-slate-800 break-all select-all">
+                        Calculating cryptographic hash...
+                    </p>
+                </div>
+
+                <!-- 2. Deep Binary & Hidden Message Scanner ("Hidden Payload & String Inspector") -->
+                <div class="p-4 sm:p-5 rounded-xl bg-slate-950/70 border border-slate-800/90 space-y-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center space-x-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>
+                            </svg>
+                            <h5 class="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-200">Hidden Payload &amp; String Inspector</h5>
+                        </div>
+                        <span id="binaryScanBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                            Scanning raw bytes...
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400">
+                        Filters out standard camera/color headers (sRGB, ICC_PROFILE, JFIF, Exif, XMP boilerplate) and flags actual post-EOF appended payloads, suspicious URLs, base64 strings, or embedded file signatures (ZIP/PDF/EXE).
+                    </p>
+                    <div id="hiddenStringsList" class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                        <!-- Dynamically populated hidden strings & anomalies -->
+                    </div>
+                </div>
+
+                <!-- 4. Deep Forensic & Steganography Analysis (Runs even on EXIF-stripped images) -->
+                <div id="deepStegoSection" class="p-5 rounded-xl bg-slate-950/80 border border-indigo-500/30 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3.5">
+                        <div>
+                            <div class="flex items-center space-x-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>
+                                </svg>
+                                <h5 class="text-xs sm:text-sm font-semibold uppercase tracking-wider text-indigo-300">Deep Forensic &amp; Steganography Analysis</h5>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-0.5">Executes structural, statistical, and pixel-level forensics even when EXIF headers are completely stripped.</p>
+                        </div>
+                        <span id="deepForensicOverallBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                            Analyzing bitstream...
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                        <!-- Card A: Social Media / Compression Fingerprint Detector -->
+                        <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col justify-between space-y-3">
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-2">
+                                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Compression Fingerprint</span>
+                                    <span id="platformBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">—</span>
+                                </div>
+                                <h6 id="platformTitle" class="text-sm font-semibold text-slate-100">Evaluating dimensions &amp; headers...</h6>
+                                <p id="platformDetail" class="text-xs text-slate-400 mt-1.5 leading-relaxed">—</p>
+                            </div>
+                            <div id="platformTechSpecs" class="pt-2.5 border-t border-slate-800/80 text-[11px] font-mono text-slate-400 space-y-1">
+                                <!-- Subsampling & dimension metrics -->
+                            </div>
+                        </div>
+
+                        <!-- Card B: Shannon Entropy & LSB Steganography Check -->
+                        <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col justify-between space-y-3">
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-2">
+                                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Entropy &amp; Pixel LSB</span>
+                                    <span id="stegoBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">—</span>
+                                </div>
+                                <div class="flex items-baseline space-x-2">
+                                    <h6 id="entropyScoreDisplay" class="text-base font-bold font-mono text-indigo-300">— / 8.00 bits</h6>
+                                </div>
+                                <p id="stegoDetail" class="text-xs text-slate-400 mt-1.5 leading-relaxed">—</p>
+                            </div>
+                            <div id="lsbStatsDisplay" class="pt-2.5 border-t border-slate-800/80 text-[11px] font-mono text-slate-400 space-y-1">
+                                <!-- LSB bit-balance metrics -->
+                            </div>
+                        </div>
+
+                        <!-- Card C: Trailing Bytes & Embedded File Signature Scanner -->
+                        <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col justify-between space-y-3">
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-2">
+                                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">EOF &amp; Carve Scanner</span>
+                                    <span id="eofBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">—</span>
+                                </div>
+                                <h6 id="eofTitle" class="text-sm font-semibold text-slate-100">Verifying EOF boundaries...</h6>
+                                <p id="eofDetail" class="text-xs text-slate-400 mt-1.5 leading-relaxed">—</p>
+                            </div>
+                            <div id="eofByteStats" class="pt-2.5 border-t border-slate-800/80 text-[11px] font-mono text-slate-400 space-y-1">
+                                <!-- Exact EOF offset vs total byte size -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Application Logic -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // DOM Elements
+            const dropZone = document.getElementById('dropZone');
+            const fileInput = document.getElementById('fileInput');
+            const demoPhotoBtn = document.getElementById('demoPhotoBtn');
+            const previewSection = document.getElementById('previewSection');
+            const imagePreview = document.getElementById('imagePreview');
+            const nonImagePreview = document.getElementById('nonImagePreview');
+            const nonImageLabel = document.getElementById('nonImageLabel');
+            const nonImageSublabel = document.getElementById('nonImageSublabel');
+            const fileNameDisplay = document.getElementById('fileNameDisplay');
+            const fileSizeDisplay = document.getElementById('fileSizeDisplay');
+            const fileTypeBadge = document.getElementById('fileTypeBadge');
+            const resolutionLabel = document.getElementById('resolutionLabel');
+            const resolutionDisplay = document.getElementById('resolutionDisplay');
+            const metadataSectionTitle = document.getElementById('metadataSectionTitle');
+            const metadataSectionSubtitle = document.getElementById('metadataSectionSubtitle');
+            const resetBtn = document.getElementById('resetBtn');
+            const errorBanner = document.getElementById('errorBanner');
+            const errorMessage = document.getElementById('errorMessage');
+            const dismissErrorBtn = document.getElementById('dismissErrorBtn');
+
+            // Risk & Metadata Inspector Elements
+            const riskBanner = document.getElementById('riskBanner');
+            const riskIconContainer = document.getElementById('riskIconContainer');
+            const riskBadge = document.getElementById('riskBadge');
+            const riskTitle = document.getElementById('riskTitle');
+            const riskSummary = document.getElementById('riskSummary');
+            const metadataCardsGrid = document.getElementById('metadataCardsGrid');
+
+            // Step 3: Forensics Elements
+            const locationViewerPanel = document.getElementById('locationViewerPanel');
+            const locationCoordsDetail = document.getElementById('locationCoordsDetail');
+            const openMapLink = document.getElementById('openMapLink');
+            const sha256Display = document.getElementById('sha256Display');
+            const copyHashBtn = document.getElementById('copyHashBtn');
+            const copyHashText = document.getElementById('copyHashText');
+            const binaryScanBadge = document.getElementById('binaryScanBadge');
+            const hiddenStringsList = document.getElementById('hiddenStringsList');
+            const downloadReportBtn = document.getElementById('downloadReportBtn');
+
+            // Deep Forensic & Steganography Elements
+            const deepForensicOverallBadge = document.getElementById('deepForensicOverallBadge');
+            const platformBadge = document.getElementById('platformBadge');
+            const platformTitle = document.getElementById('platformTitle');
+            const platformDetail = document.getElementById('platformDetail');
+            const platformTechSpecs = document.getElementById('platformTechSpecs');
+            const stegoBadge = document.getElementById('stegoBadge');
+            const entropyScoreDisplay = document.getElementById('entropyScoreDisplay');
+            const stegoDetail = document.getElementById('stegoDetail');
+            const lsbStatsDisplay = document.getElementById('lsbStatsDisplay');
+            const eofBadge = document.getElementById('eofBadge');
+            const eofTitle = document.getElementById('eofTitle');
+            const eofDetail = document.getElementById('eofDetail');
+            const eofByteStats = document.getElementById('eofByteStats');
+
+            let currentObjectUrl = null;
+            let currentForensicState = null;
+
+            /**
+             * Displays the error notification banner with a given message
+             * @param {string} msg
+             */
+            function showError(msg) {
+                errorMessage.textContent = msg;
+                errorBanner.classList.remove('hidden');
+            }
+
+            /**
+             * Hides the error notification banner
+             */
+            function hideError() {
+                errorBanner.classList.add('hidden');
+                errorMessage.textContent = '';
+            }
+
+            /**
+             * Formats byte count into a human-readable string (KB, MB, GB)
+             * @param {number} bytes
+             * @returns {string}
+             */
+            function formatFileSize(bytes) {
+                if (typeof bytes !== 'number' || isNaN(bytes) || bytes < 0) return '0 B';
+                if (bytes === 0) return '0 B';
+                const k = 1024;
+                const sizes = ['B', 'KB', 'MB', 'GB'];
+                const i = Math.min(sizes.length - 1, Math.floor(Math.log(bytes) / Math.log(k)));
+                const value = bytes / Math.pow(k, i);
+                return `${i === 0 ? value : value.toFixed(2)} ${sizes[i]}`;
+            }
+
+            /**
+             * Formats Date objects or EXIF date strings into readable local text
+             * @param {Date|string|number|undefined} rawDate
+             * @returns {string|null}
+             */
+            function formatExifDate(rawDate) {
+                if (!rawDate) return null;
+                if (rawDate instanceof Date && !isNaN(rawDate.getTime())) {
+                    return rawDate.toLocaleString(undefined, {
+                        year: 'numeric',
+                        month: 'short',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    });
+                }
+                const str = String(rawDate).trim();
+                const parsed = new Date(str.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3'));
+                if (!isNaN(parsed.getTime())) {
+                    return parsed.toLocaleString(undefined, {
+                        year: 'numeric',
+                        month: 'short',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    });
+                }
+                return str || null;
+            }
+
+            /**
+             * Computes the SHA-256 hex digest of an ArrayBuffer using Web Crypto API
+             * @param {ArrayBuffer} buffer
+             * @returns {Promise<string>}
+             */
+            async function computeSha256(buffer) {
+                if (window.crypto && window.crypto.subtle) {
+                    const hashBuffer = await window.crypto.subtle.digest('SHA-256', buffer);
+                    const hashArray = Array.from(new Uint8Array(hashBuffer));
+                    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+                }
+                return 'Unavailable in non-secure context (Web Crypto requires HTTPS/localhost)';
+            }
+
+            /**
+             * Helper to detect if a string is harmless standard camera/ICC/XMP boilerplate
+             * @param {string} str
+             * @returns {boolean}
+             */
+            function isHarmlessTechnicalBoilerplate(str) {
+                if (!str) return true;
+                const s = str.trim();
+                if (!s) return true;
+
+                // Standard ICC / Color / Container / Camera lens signatures
+                const harmlessPatterns = [
+                    /^(sRGB|Adobe RGB|Display P3|ICC_PROFILE|JFIF|Exif|Apple|Samsung|Google|Sony|Canon|Nikon|Fujifilm|Leica|Hasselblad)\b/i,
+                    /^(IEC 61966-2\.1|Hewlett-Packard|Apple Inc\.|Google Inc\.|mntrRGB XYZ|acspAPPL|lcms|sRGB IEC61966)/i,
+                    /^(iPhone|Pixel|Galaxy|SM-[A-Z0-9]+|HDR\+|Back Camera|Front Camera|Wide Camera|Ultra Wide|Telephoto)\b/i,
+                    /^(\d+(\.\d+)?\s*mm\s*f\/\d+(\.\d+)?|f\/\d+(\.\d+)?|\d+\/\d+\s*s|ISO\s*\d+)$/i,
+                    /^<\?xpacket\s+(begin|end)=/i
+                ];
+                return harmlessPatterns.some(rx => rx.test(s));
+            }
+
+            /**
+             * Fallback GPS extractor that parses XMP tags (exif:GPSLatitude / exif:GPSLongitude)
+             * in both decimal and EXIF DMS formats (e.g., "37,46.494N" or "37,46,29.64N")
+             * so Android and iPhone XMP-encoded coordinates are always detected.
+             * @param {ArrayBuffer} buffer
+             * @returns {{latitude: number, longitude: number}|null}
+             */
+            function extractFallbackGpsFromBytes(buffer) {
+                const rawText = new TextDecoder('latin1').decode(new Uint8Array(buffer));
+
+                // Helper to convert EXIF/XMP DMS strings like "37,46.494N" or "37,46,29.64N" or "-122.4194"
+                const parseCoordToken = (token, refHint = '') => {
+                    if (!token) return null;
+                    const clean = token.trim().replace(/^['"]|['"]$/g, '');
+                    const hemiMatch = clean.match(/([NSEW])$/i);
+                    const hemi = (hemiMatch ? hemiMatch[1] : refHint || '').toUpperCase();
+                    const numericPart = clean.replace(/[NSEW]$/i, '').trim();
+
+                    // Decimal degrees
+                    if (/^[-+]?\d+(?:\.\d+)?$/.test(numericPart)) {
+                        let val = parseFloat(numericPart);
+                        if ((hemi === 'S' || hemi === 'W') && val > 0) val = -val;
+                        return isNaN(val) ? null : val;
+                    }
+
+                    // Comma or space/deg-separated DMS: "37,46.494" or "37,46,29.64"
+                    const parts = numericPart.split(/[,\s°'"]+/).filter(Boolean).map(Number);
+                    if (parts.length >= 2 && parts.every(n => !isNaN(n))) {
+                        const deg = Math.abs(parts[0]);
+                        const min = parts[1] || 0;
+                        const sec = parts[2] || 0;
+                        let val = deg + (min / 60) + (sec / 3600);
+                        if (parts[0] < 0 || hemi === 'S' || hemi === 'W') val = -val;
+                        return val;
+                    }
+                    return null;
+                };
+
+                // 1. Match XMP attributes or elements: exif:GPSLatitude="37,46.494N" or <exif:GPSLatitude>...</exif:GPSLatitude>
+                const latMatch = rawText.match(/exif:GPSLatitude\s*(?:=\s*["']([^"']+)["']|>\s*([^<\s]+)\s*<)/i);
+                const lonMatch = rawText.match(/exif:GPSLongitude\s*(?:=\s*["']([^"']+)["']|>\s*([^<\s]+)\s*<)/i);
+                const latRefMatch = rawText.match(/exif:GPSLatitudeRef\s*(?:=\s*["']([NS])["']|>\s*([NS])\s*<)/i);
+                const lonRefMatch = rawText.match(/exif:GPSLongitudeRef\s*(?:=\s*["']([EW])["']|>\s*([EW])\s*<)/i);
+
+                if (latMatch && lonMatch) {
+                    const rawLat = latMatch[1] || latMatch[2];
+                    const rawLon = lonMatch[1] || lonMatch[2];
+                    const refLat = latRefMatch ? (latRefMatch[1] || latRefMatch[2]) : '';
+                    const refLon = lonRefMatch ? (lonRefMatch[1] || lonRefMatch[2]) : '';
+                    const lat = parseCoordToken(rawLat, refLat);
+                    const lon = parseCoordToken(rawLon, refLon);
+                    if (lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+                        return { latitude: lat, longitude: lon };
+                    }
+                }
+
+                // 2. Match Google/Android XMP GCamera / geo tags (e.g., geo:lat="37.7749" geo:long="-122.4194")
+                const geoLatMatch = rawText.match(/(?:geo:lat|GPSLatitude)\s*=\s*["']([-+]?\d{1,3}\.\d{3,})["']/i);
+                const geoLonMatch = rawText.match(/(?:geo:long?|GPSLongitude)\s*=\s*["']([-+]?\d{1,3}\.\d{3,})["']/i);
+                if (geoLatMatch && geoLonMatch) {
+                    const lat = parseFloat(geoLatMatch[1]);
+                    const lon = parseFloat(geoLonMatch[1]);
+                    if (!isNaN(lat) && !isNaN(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+                        return { latitude: lat, longitude: lon };
+                    }
+                }
+
+                return null;
+            }
+
+            /**
+             * Scans raw file bytes for high-signal hidden payloads while filtering out
+             * harmless technical headers (sRGB, ICC_PROFILE, JFIF, Exif, standard XMP XML
+             * boilerplate, and camera lens strings). Flags:
+             *  - Appended data after EOF (JPEG 0xFFD9 / PNG IEND)
+             *  - Embedded file signatures (ZIP, PDF, EXE/ELF, RAR, 7z)
+             *  - Suspicious URLs (excluding standard XML schema namespaces)
+             *  - Long Base64 encoded payloads
+             *  - Non-boilerplate human/operator comments
+             * @param {ArrayBuffer} buffer
+             * @param {string} mimeType
+             * @param {Object|null} parsedExif
+             * @returns {Array<{category: string, severity: string, detail: string}>}
+             */
+            function scanBinaryAndHiddenPayloads(buffer, mimeType, parsedExif) {
+                const bytes = new Uint8Array(buffer);
+                const totalBytes = bytes.length;
+                const findings = [];
+                const rawText = new TextDecoder('latin1').decode(bytes);
+
+                const isJpeg = mimeType === 'image/jpeg' || (bytes[0] === 0xFF && bytes[1] === 0xD8);
+                const isPng = mimeType === 'image/png' || (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47);
+
+                // 1. Check meaningful EXIF comment fields (filtering out empty/boilerplate hardware strings)
+                if (parsedExif) {
+                    const commentKeys = ['ImageDescription', 'UserComment', 'XPComment', 'XPTitle'];
+                    commentKeys.forEach(key => {
+                        if (parsedExif[key]) {
+                            let val = parsedExif[key];
+                            if (val instanceof Uint8Array) {
+                                val = new TextDecoder('utf-8', { fatal: false }).decode(val).replace(/^(ASCII|UNICODE|JIS)\0+/i, '').replace(/\0/g, '').trim();
+                            } else {
+                                val = String(val).replace(/\0/g, '').trim();
+                            }
+                            if (val && val.length >= 3 && !isHarmlessTechnicalBoilerplate(val)) {
+                                findings.push({
+                                    category: `EXIF ${key} Comment`,
+                                    severity: 'warning',
+                                    detail: val
+                                });
+                            }
+                        }
+                    });
+                }
+
+                // 2. Scan JPEG COM (0xFFFE) comment segments (ignoring standard encoder boilerplate)
+                if (isJpeg) {
+                    let offset = 2;
+                    while (offset + 4 < totalBytes) {
+                        if (bytes[offset] !== 0xFF) break;
+                        const marker = bytes[offset + 1];
+                        if (marker === 0xD9 || marker === 0xDA) break;
+                        const segLen = (bytes[offset + 2] << 8) | bytes[offset + 3];
+                        if (segLen < 2 || offset + 2 + segLen > totalBytes) break;
+
+                        if (marker === 0xFE) {
+                            const commentBytes = bytes.subarray(offset + 4, offset + 2 + segLen);
+                            const commentStr = new TextDecoder('utf-8', { fatal: false }).decode(commentBytes).replace(/\0/g, '').trim();
+                            if (commentStr && !isHarmlessTechnicalBoilerplate(commentStr) && !/^CREATOR:\s*gd-jpeg|^LEAD Technologies|^Intel\(R\) JPEG/i.test(commentStr)) {
+                                findings.push({
+                                    category: 'JPEG Header Comment (0xFFFE)',
+                                    severity: 'warning',
+                                    detail: commentStr
+                                });
+                            }
+                        }
+                        offset += 2 + segLen;
+                    }
+                }
+
+                // 3. Scan PNG tEXt / iTXt chunks while ignoring standard ICC/sRGB/Software tags
+                if (isPng) {
+                    const view = new DataView(buffer);
+                    let offset = 8;
+                    const ignoredPngKeys = /^(Software|Creation Time|XML:com\.adobe\.xmp|Raw profile type|ICC Profile|Gamma|Chromaticity|sRGB|Source)$/i;
+                    while (offset + 12 <= totalBytes) {
+                        const chunkLen = view.getUint32(offset, false);
+                        const chunkType = String.fromCharCode(bytes[offset + 4], bytes[offset + 5], bytes[offset + 6], bytes[offset + 7]);
+                        if (offset + 12 + chunkLen > totalBytes) break;
+                        if (chunkType === 'tEXt' || chunkType === 'iTXt') {
+                            const chunkData = bytes.subarray(offset + 8, offset + 8 + chunkLen);
+                            const decodedChunk = new TextDecoder('utf-8', { fatal: false }).decode(chunkData);
+                            const nullIdx = decodedChunk.indexOf('\0');
+                            const key = nullIdx !== -1 ? decodedChunk.slice(0, nullIdx).trim() : '';
+                            const val = (nullIdx !== -1 ? decodedChunk.slice(nullIdx + 1) : decodedChunk).replace(/\0+/g, ' ').trim();
+                            if (val && !ignoredPngKeys.test(key) && !isHarmlessTechnicalBoilerplate(val)) {
+                                findings.push({
+                                    category: `PNG ${chunkType} (${key || 'Comment'})`,
+                                    severity: 'warning',
+                                    detail: val
+                                });
+                            }
+                        }
+                        if (chunkType === 'IEND') break;
+                        offset += 12 + chunkLen;
+                    }
+                }
+
+                // 4. Scan for Suspicious URLs (filtering out standard W3C / Adobe / CIPA XML namespace URIs)
+                const urlRegex = /https?:\/\/[^\s"'<>\\)\]]{6,}/gi;
+                const benignDomains = /^https?:\/\/(?:www\.)?(?:w3\.org|ns\.adobe\.com|purl\.org|iptc\.org|cipa\.jp|schema\.org|apple\.com\/DTDs|microsoft\.com\/schemas)\b/i;
+                const foundUrls = new Set();
+                let urlMatch;
+                while ((urlMatch = urlRegex.exec(rawText)) !== null) {
+                    const cleanUrl = urlMatch[0].replace(/[.,;]+$/, '');
+                    if (!benignDomains.test(cleanUrl) && foundUrls.size < 8) {
+                        foundUrls.add(cleanUrl);
+                    }
+                }
+                if (foundUrls.size > 0) {
+                    findings.push({
+                        category: `Embedded External URL${foundUrls.size > 1 ? 's' : ''} (${foundUrls.size})`,
+                        severity: 'warning',
+                        detail: Array.from(foundUrls).join('\n')
+                    });
+                }
+
+                // 5. Scan for Suspicious Long Base64 Payloads (excluding standard XMP/ICC XML wrappers)
+                const base64Regex = /(?:^|[^A-Za-z0-9+/=])([A-Za-z0-9+/]{64,}={0,2})(?:$|[^A-Za-z0-9+/=])/g;
+                let b64Match;
+                const foundB64 = [];
+                while ((b64Match = base64Regex.exec(rawText)) !== null) {
+                    const candidate = b64Match[1];
+                    // Ensure mixed character classes typical of real base64 (not repeated 'AAAA' padding)
+                    if (/[a-z]/.test(candidate) && /[A-Z]/.test(candidate) && /[0-9]/.test(candidate) && !/^A{16,}/.test(candidate)) {
+                        foundB64.push(candidate.length > 140 ? `${candidate.slice(0, 140)}... (${candidate.length} chars)` : candidate);
+                        if (foundB64.length >= 3) break;
+                    }
+                }
+                if (foundB64.length > 0) {
+                    findings.push({
+                        category: 'Encoded Base64 String Payload',
+                        severity: 'warning',
+                        detail: foundB64.join('\n')
+                    });
+                }
+
+                // 6. Determine exact EOF marker & scan for Post-EOF Appended Data and Embedded File Signatures (ZIP/PDF/EXE)
+                let eofOffset = totalBytes;
+                if (isJpeg) {
+                    for (let i = totalBytes - 2; i >= 2; i--) {
+                        if (bytes[i] === 0xFF && bytes[i + 1] === 0xD9) {
+                            eofOffset = i + 2;
+                            break;
+                        }
+                    }
+                } else if (isPng) {
+                    for (let i = 8; i <= totalBytes - 8; i++) {
+                        if (bytes[i] === 0x49 && bytes[i + 1] === 0x45 && bytes[i + 2] === 0x4E && bytes[i + 3] === 0x44) {
+                            eofOffset = i + 8;
+                            break;
+                        }
+                    }
+                }
+
+                // Scan for embedded file signatures (ZIP, PDF, EXE/ELF, RAR, 7z)
+                const embeddedSignatures = [
+                    { name: 'ZIP / APK / DOCX Archive (PK\\x03\\x04)', sig: [0x50, 0x4B, 0x03, 0x04] },
+                    { name: 'PDF Document (%PDF)', sig: [0x25, 0x50, 0x44, 0x46] },
+                    { name: 'Windows Executable (MZ / PE)', sig: [0x4D, 0x5A] },
+                    { name: 'Linux Executable (ELF)', sig: [0x7F, 0x45, 0x4C, 0x46] },
+                    { name: 'RAR Archive (Rar!)', sig: [0x52, 0x61, 0x72, 0x21] },
+                    { name: '7-Zip Archive (7z)', sig: [0x37, 0x7A, 0xBC, 0xAF] }
+                ];
+                const sigScanStart = (isJpeg || isPng) && eofOffset < totalBytes ? eofOffset : 64;
+                const detectedArchives = [];
+                for (let pos = sigScanStart; pos < totalBytes - 4; pos++) {
+                    for (const item of embeddedSignatures) {
+                        if (item.sig.length < 3 && pos < eofOffset) continue;
+                        let match = true;
+                        for (let k = 0; k < item.sig.length; k++) {
+                            if (bytes[pos + k] !== item.sig[k]) {
+                                match = false;
+                                break;
+                            }
+                        }
+                        if (match) {
+                            const label = `${item.name} at byte offset ${pos}`;
+                            if (!detectedArchives.includes(label)) detectedArchives.push(label);
+                        }
+                    }
+                }
+                if (detectedArchives.length > 0) {
+                    findings.push({
+                        category: 'Embedded File Signature Detected (Polyglot / Archive)',
+                        severity: 'critical',
+                        detail: detectedArchives.join('\n')
+                    });
+                }
+
+                // Report any appended trailing bytes after JPEG FF D9 or PNG IEND
+                if ((isJpeg || isPng) && eofOffset < totalBytes) {
+                    const trailingBytes = bytes.subarray(eofOffset);
+                    const printableTrailing = new TextDecoder('utf-8', { fatal: false })
+                        .decode(trailingBytes)
+                        .replace(/[^\x20-\x7E\r\n\t]/g, '.')
+                        .trim();
+
+                    findings.push({
+                        category: `Appended Post-EOF Data (+${trailingBytes.length} bytes after EOF)`,
+                        severity: 'critical',
+                        detail: printableTrailing || `[${trailingBytes.length} raw binary bytes appended after EOF marker]`
+                    });
+                }
+
+                return findings;
+            }
+
+            /**
+             * Renders the Privacy Risk Banner and EXIF Metadata Breakdown Cards for Images
+             * @param {Object|null} exifData
+             * @param {number|null} fallbackWidth
+             * @param {number|null} fallbackHeight
+             */
+            function renderMetadataReport(exifData, fallbackWidth, fallbackHeight) {
+                const data = exifData || {};
+                const make = data.Make ? String(data.Make).trim() : '';
+                const model = data.Model ? String(data.Model).trim() : '';
+                const cameraText = (make && model)
+                    ? (model.toLowerCase().startsWith(make.toLowerCase()) ? model : `${make} ${model}`)
+                    : (make || model || null);
+
+                const rawDate = data.DateTimeOriginal || data.CreateDate || data.ModifyDate;
+                const dateText = formatExifDate(rawDate);
+                const softwareText = data.Software ? String(data.Software).trim() : null;
+
+                const width = data.ExifImageWidth || data.ImageWidth || fallbackWidth;
+                const height = data.ExifImageHeight || data.ImageHeight || fallbackHeight;
+                const resolutionText = (width && height) ? `${width} × ${height} px` : 'Unknown';
+                resolutionDisplay.textContent = resolutionText;
+
+                const hasGps = typeof data.latitude === 'number' && typeof data.longitude === 'number' &&
+                               !isNaN(data.latitude) && !isNaN(data.longitude);
+                const hasDeviceOrDate = Boolean(cameraText || dateText || softwareText);
+
+                if (hasGps) {
+                    riskBanner.className = 'mb-6 p-4 sm:p-5 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-rose-950/30 border-rose-500/40';
+                    riskIconContainer.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 bg-rose-500/20 text-rose-400 border border-rose-500/30';
+                    riskIconContainer.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+                    riskBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide bg-rose-500/20 text-rose-300 border border-rose-500/40';
+                    riskBadge.textContent = 'High Risk';
+                    riskTitle.textContent = 'Exact GPS Location & Device Metadata Exposed';
+                    riskSummary.textContent = 'This photo embeds exact latitude and longitude coordinates alongside camera identifiers, revealing where and when you were physically present.';
+                } else if (hasDeviceOrDate) {
+                    riskBanner.className = 'mb-6 p-4 sm:p-5 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-amber-950/30 border-amber-500/40';
+                    riskIconContainer.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 bg-amber-500/20 text-amber-400 border border-amber-500/30';
+                    riskIconContainer.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
+                    riskBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                    riskBadge.textContent = 'Medium Risk';
+                    riskTitle.textContent = 'Device Fingerprint & Capture Timestamps Exposed';
+                    riskSummary.textContent = 'No GPS coordinates were found, but embedded camera hardware, software, or timestamp metadata can still fingerprint your device and activity timeline.';
+                } else {
+                    riskBanner.className = 'mb-6 p-4 sm:p-5 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-emerald-950/30 border-emerald-500/40';
+                    riskIconContainer.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+                    riskIconContainer.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`;
+                    riskBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                    riskBadge.textContent = 'Safe';
+                    riskTitle.textContent = 'No Identifying EXIF Metadata Detected';
+                    riskSummary.textContent = 'This image appears clean of GPS location, camera model, and capture timestamp EXIF headers.';
+                }
+
+                const cards = [
+                    {
+                        label: 'GPS Coordinates',
+                        value: hasGps ? `${data.latitude.toFixed(6)}°, ${data.longitude.toFixed(6)}°` : 'Not found',
+                        exposed: hasGps,
+                        severity: hasGps ? 'high' : 'safe',
+                        threatWhy: 'Pinpoints the exact street address or building where the photo was taken, risking stalking or home/workplace exposure.',
+                        icon: `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`
+                    },
+                    {
+                        label: 'Camera Make & Model',
+                        value: cameraText || 'Not found',
+                        exposed: Boolean(cameraText),
+                        severity: cameraText ? 'medium' : 'safe',
+                        threatWhy: 'Creates a hardware fingerprint that helps correlate anonymous uploads across different accounts back to your specific phone or camera.',
+                        icon: `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>`
+                    },
+                    {
+                        label: 'Date / Time Taken',
+                        value: dateText || 'Not found',
+                        exposed: Boolean(dateText),
+                        severity: dateText ? 'medium' : 'safe',
+                        threatWhy: 'Reveals your exact schedule, timezone habits, and when you were away from home.',
+                        icon: `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`
+                    },
+                    {
+                        label: 'Software / Firmware Used',
+                        value: softwareText || 'Not found',
+                        exposed: Boolean(softwareText),
+                        severity: softwareText ? 'medium' : 'safe',
+                        threatWhy: 'Exposes your operating system version or photo editing tools, which can leak device patch levels or workflow habits.',
+                        icon: `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`
+                    }
+                ];
+
+                metadataCardsGrid.innerHTML = cards.map(item => {
+                    let badgeHtml = '';
+                    let borderClass = 'border-slate-800/90';
+
+                    if (item.severity === 'high') {
+                        borderClass = 'border-rose-500/40 bg-rose-950/10';
+                        badgeHtml = `<span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">Exposed • High Threat</span>`;
+                    } else if (item.severity === 'medium') {
+                        borderClass = 'border-amber-500/30 bg-amber-950/10';
+                        badgeHtml = `<span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">Exposed • Medium Threat</span>`;
+                    } else {
+                        badgeHtml = `<span class="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Clean</span>`;
+                    }
+
+                    return `
+                        <div class="p-4 rounded-xl bg-slate-950/70 border ${borderClass} flex flex-col justify-between space-y-2.5">
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <div class="flex items-center space-x-2 text-slate-400">
+                                        ${item.icon}
+                                        <span class="text-xs font-medium uppercase tracking-wider">${item.label}</span>
+                                    </div>
+                                    ${badgeHtml}
+                                </div>
+                                <p class="text-sm sm:text-base font-semibold ${item.exposed ? 'text-slate-100' : 'text-slate-400'} break-words">
+                                    ${item.value}
+                                </p>
+                            </div>
+                            <p class="text-xs text-slate-400/90 leading-relaxed pt-2 border-t border-slate-800/70">
+                                <span class="font-medium text-slate-300">Privacy impact:</span> ${item.threatWhy}
+                            </p>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            /**
+             * Builds a binary EXIF APP1 segment containing camera info, description, and GPS coordinates
+             * @returns {Uint8Array}
+             */
+            function buildSimulatedExifApp1() {
+                const asciiBytes = (str) => {
+                    const out = [];
+                    for (let i = 0; i < str.length; i++) out.push(str.charCodeAt(i));
+                    out.push(0x00);
+                    return out;
+                };
+
+                const pushU16 = (arr, v) => { arr.push((v >> 8) & 0xFF, v & 0xFF); };
+                const pushU32 = (arr, v) => { arr.push((v >>> 24) & 0xFF, (v >>> 16) & 0xFF, (v >>> 8) & 0xFF, v & 0xFF); };
+                const pushRational = (arr, num, den) => { pushU32(arr, num); pushU32(arr, den); };
+
+                const makeBytes = asciiBytes('Apple');
+                const modelBytes = asciiBytes('iPhone 15 Pro Max');
+                const softwareBytes = asciiBytes('iOS 17.5.1 (21F90)');
+                const dateBytes = asciiBytes('2025:08:14 16:42:19');
+                const descBytes = asciiBytes('CONFIDENTIAL_FIELD_CAPTURE // ASSET_ID: #SF-8841-ALPHA');
+
+                const tiff = [];
+                // Big-endian TIFF header ('MM' + 0x002A + offset 8 to IFD0)
+                tiff.push(0x4D, 0x4D, 0x00, 0x2A);
+                pushU32(tiff, 8);
+
+                // IFD0: 6 entries (ImageDescription, Make, Model, Software, DateTime, GPSInfoIFDPointer)
+                const ifd0Count = 6;
+                pushU16(tiff, ifd0Count);
+                const ifd0DataStart = 8 + 2 + (ifd0Count * 12) + 4;
+                let dataCursor = ifd0DataStart;
+                const dataPayloads = [];
+
+                const addAsciiTag = (tagId, bytesArr) => {
+                    pushU16(tiff, tagId);
+                    pushU16(tiff, 2); // ASCII
+                    pushU32(tiff, bytesArr.length);
+                    if (bytesArr.length <= 4) {
+                        for (let i = 0; i < 4; i++) tiff.push(bytesArr[i] || 0);
+                    } else {
+                        pushU32(tiff, dataCursor);
+                        dataPayloads.push(...bytesArr);
+                        dataCursor += bytesArr.length;
+                    }
+                };
+
+                addAsciiTag(0x010E, descBytes);     // ImageDescription
+                addAsciiTag(0x010F, makeBytes);     // Make
+                addAsciiTag(0x0110, modelBytes);    // Model
+                addAsciiTag(0x0131, softwareBytes); // Software
+                addAsciiTag(0x0132, dateBytes);     // DateTime
+
+                const gpsIfdOffset = dataCursor;
+                pushU16(tiff, 0x8825); // GPSInfoIFDPointer
+                pushU16(tiff, 4);      // LONG
+                pushU32(tiff, 1);
+                pushU32(tiff, gpsIfdOffset);
+
+                pushU32(tiff, 0); // Next IFD = 0
+                tiff.push(...dataPayloads);
+
+                // GPS IFD: 4 entries (LatitudeRef, Latitude, LongitudeRef, Longitude)
+                const gpsCount = 4;
+                pushU16(tiff, gpsCount);
+                let gpsDataCursor = gpsIfdOffset + 2 + (gpsCount * 12) + 4;
+                const gpsPayloads = [];
+
+                // Tag 0x0001: GPSLatitudeRef = 'N'
+                pushU16(tiff, 0x0001); pushU16(tiff, 2); pushU32(tiff, 2);
+                tiff.push(0x4E, 0x00, 0x00, 0x00);
+
+                // Tag 0x0002: GPSLatitude = 37 deg 46 min 29.64 sec (37.7749° N)
+                pushU16(tiff, 0x0002); pushU16(tiff, 5); pushU32(tiff, 3);
+                pushU32(tiff, gpsDataCursor);
+                pushRational(gpsPayloads, 37, 1);
+                pushRational(gpsPayloads, 46, 1);
+                pushRational(gpsPayloads, 2964, 100);
+                gpsDataCursor += 24;
+
+                // Tag 0x0003: GPSLongitudeRef = 'W'
+                pushU16(tiff, 0x0003); pushU16(tiff, 2); pushU32(tiff, 2);
+                tiff.push(0x57, 0x00, 0x00, 0x00);
+
+                // Tag 0x0004: GPSLongitude = 122 deg 25 min 9.84 sec (122.4194° W)
+                pushU16(tiff, 0x0004); pushU16(tiff, 5); pushU32(tiff, 3);
+                pushU32(tiff, gpsDataCursor);
+                pushRational(gpsPayloads, 122, 1);
+                pushRational(gpsPayloads, 25, 1);
+                pushRational(gpsPayloads, 984, 100);
+                gpsDataCursor += 24;
+
+                pushU32(tiff, 0);
+                tiff.push(...gpsPayloads);
+
+                const exifHeader = [0x45, 0x78, 0x69, 0x66, 0x00, 0x00]; // "Exif\0\0"
+                const segmentPayloadLen = 2 + exifHeader.length + tiff.length;
+                const app1 = new Uint8Array(2 + segmentPayloadLen);
+                app1[0] = 0xFF;
+                app1[1] = 0xE1;
+                app1[2] = (segmentPayloadLen >> 8) & 0xFF;
+                app1[3] = segmentPayloadLen & 0xFF;
+                app1.set(exifHeader, 4);
+                app1.set(tiff, 10);
+                return app1;
+            }
+
+            /**
+             * Generates a realistic sample JPEG file complete with EXIF/GPS tags,
+             * a JPEG 0xFFFE comment, embedded XMP XML, and a trailing post-EOF payload.
+             * @returns {Promise<File>}
+             */
+            async function createDemoPhotoWithExif() {
+                const canvas = document.createElement('canvas');
+                canvas.width = 960;
+                canvas.height = 640;
+                const ctx = canvas.getContext('2d');
+
+                // Draw a stylized night-sky Golden Gate / coastal telemetry card
+                const grad = ctx.createLinearGradient(0, 0, 960, 640);
+                grad.addColorStop(0, '#0f172a');
+                grad.addColorStop(0.55, '#1e293b');
+                grad.addColorStop(1, '#064e3b');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, 960, 640);
+
+                // Subtle grid lines
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+                ctx.lineWidth = 1;
+                for (let x = 0; x <= 960; x += 48) {
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 640); ctx.stroke();
+                }
+                for (let y = 0; y <= 640; y += 48) {
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(960, y); ctx.stroke();
+                }
+
+                // Target reticle & badge text
+                ctx.strokeStyle = '#34d399';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(480, 290, 90, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.fillStyle = '#f8fafc';
+                ctx.font = 'bold 28px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('SIMULATED FORENSIC SAMPLE PHOTO', 480, 445);
+
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '18px monospace';
+                ctx.fillText('EXIF GPS + XMP + POST-EOF PAYLOAD EMBEDDED', 480, 482);
+
+                const jpegBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+                const baseBytes = new Uint8Array(await jpegBlob.arrayBuffer());
+
+                const app1Segment = buildSimulatedExifApp1();
+
+                // Build JPEG 0xFFFE Comment segment
+                const encoder = new TextEncoder();
+                const comText = encoder.encode('OperatorNote: Field test capture #402 - do not distribute externally');
+                const comLen = comText.length + 2;
+                const comSegment = new Uint8Array(4 + comText.length);
+                comSegment[0] = 0xFF; comSegment[1] = 0xFE;
+                comSegment[2] = (comLen >> 8) & 0xFF; comSegment[3] = comLen & 0xFF;
+                comSegment.set(comText, 4);
+
+                // Build APP1 XMP segment
+                const xmpHeader = encoder.encode('http://ns.adobe.com/xap/1.0/\0');
+                const xmpXml = encoder.encode('<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmp:CreatorTool="Adobe Lightroom Classic 13.4 (Macintosh)" dc:creator="Analyst_J_Doe"/></rdf:RDF></x:xmpmeta>');
+                const xmpPayloadLen = 2 + xmpHeader.length + xmpXml.length;
+                const xmpSegment = new Uint8Array(2 + xmpPayloadLen);
+                xmpSegment[0] = 0xFF; xmpSegment[1] = 0xE1;
+                xmpSegment[2] = (xmpPayloadLen >> 8) & 0xFF; xmpSegment[3] = xmpPayloadLen & 0xFF;
+                xmpSegment.set(xmpHeader, 4);
+                xmpSegment.set(xmpXml, 4 + xmpHeader.length);
+
+                // Trailing hidden message appended after JPEG 0xFFD9 EOF
+                const trailingPayload = encoder.encode('\n[HIDDEN_EOF_PAYLOAD] Drop coordinates verified: 37.7749, -122.4194 | Token: 9f84c2b1');
+
+                // Assemble: SOI (2 bytes) + APP1 EXIF + COM + APP1 XMP + rest of JPEG + trailingPayload
+                const totalLen = baseBytes.length + app1Segment.length + comSegment.length + xmpSegment.length + trailingPayload.length;
+                const finalBytes = new Uint8Array(totalLen);
+                let cursor = 0;
+
+                finalBytes.set(baseBytes.subarray(0, 2), cursor); cursor += 2;
+                finalBytes.set(app1Segment, cursor); cursor += app1Segment.length;
+                finalBytes.set(comSegment, cursor); cursor += comSegment.length;
+                finalBytes.set(xmpSegment, cursor); cursor += xmpSegment.length;
+                finalBytes.set(baseBytes.subarray(2), cursor); cursor += (baseBytes.length - 2);
+                finalBytes.set(trailingPayload, cursor);
+
+                return new File([finalBytes], 'IMG_4821_SanFrancisco_Demo.jpg', { type: 'image/jpeg' });
+            }
+
+            /**
+             * Performs Deep Forensic & Steganography Analysis on both raw file bytes
+             * and decoded pixel data (works for JPG, PNG, HEIC, and PDF files).
+             * @param {ArrayBuffer} buffer
+             * @param {HTMLImageElement|null} imgEl
+             * @param {Object|null} parsedExif
+             * @param {number|null} width
+             * @param {number|null} height
+             * @param {string} fileKind - 'JPG' | 'PNG' | 'HEIC' | 'PDF'
+             * @returns {Object}
+             */
+            function runDeepForensicAndStegoAnalysis(buffer, imgEl, parsedExif, width, height, fileKind = 'JPG') {
+                const bytes = new Uint8Array(buffer);
+                const totalBytes = bytes.length;
+                const isJpeg = fileKind === 'JPG' || (bytes[0] === 0xFF && bytes[1] === 0xD8);
+                const isPng = fileKind === 'PNG' || (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47);
+                const isHeic = fileKind === 'HEIC';
+                const isPdf = fileKind === 'PDF' || (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46);
+
+                // -----------------------------------------------------------------
+                // 1. Social Media / Compression Fingerprint Detector
+                // -----------------------------------------------------------------
+                let chromaSubsampling = isPdf ? 'N/A (PDF Document Stream)' : (isHeic ? 'HEVC / HEIF Container' : 'N/A (Lossless RGB/RGBA)');
+                let hasExifMarker = false;
+                let hasJfifMarker = false;
+                let quantTableCount = 0;
+
+                if (isJpeg) {
+                    let offset = 2;
+                    while (offset + 4 < totalBytes) {
+                        if (bytes[offset] !== 0xFF) break;
+                        const marker = bytes[offset + 1];
+                        if (marker === 0xD9 || marker === 0xDA) break;
+                        const segLen = (bytes[offset + 2] << 8) | bytes[offset + 3];
+                        if (segLen < 2 || offset + 2 + segLen > totalBytes) break;
+
+                        if (marker === 0xE0) hasJfifMarker = true;
+                        if (marker === 0xE1) hasExifMarker = true;
+                        if (marker === 0xDB) quantTableCount++;
+                        if (marker === 0xC0 || marker === 0xC2) {
+                            // SOF0 / SOF2: extract Y component sampling factor (offset + 11)
+                            const numComponents = bytes[offset + 9];
+                            if (numComponents === 3 && offset + 12 < totalBytes) {
+                                const ySampling = bytes[offset + 11];
+                                const hFactor = (ySampling >> 4) & 0x0F;
+                                const vFactor = ySampling & 0x0F;
+                                if (hFactor === 2 && vFactor === 2) chromaSubsampling = '4:2:0 (Standard Web/Messenger)';
+                                else if (hFactor === 2 && vFactor === 1) chromaSubsampling = '4:2:2 (High Quality)';
+                                else if (hFactor === 1 && vFactor === 1) chromaSubsampling = '4:4:4 (Uncompressed Chroma)';
+                                else chromaSubsampling = `${hFactor}:${vFactor}:0 Custom`;
+                            } else if (numComponents === 1) {
+                                chromaSubsampling = 'Grayscale (1-Channel)';
+                            }
+                        }
+                        offset += 2 + segLen;
+                    }
+                }
+
+                const maxDim = Math.max(width || 0, height || 0);
+                const minDim = Math.min(width || 0, height || 0);
+                const hasIntactExif = Boolean(parsedExif && (parsedExif.Make || parsedExif.Model || parsedExif.DateTimeOriginal || parsedExif.latitude));
+                const exifStripped = !hasIntactExif;
+
+                let platformGuess = 'Original / Uncompressed Source';
+                let platformConfidence = 'Uncompressed';
+                let platformSeverity = 'clean';
+                let platformExplanation = 'Retains native headers typical of direct camera output or uncompressed file sharing.';
+
+                if (isPdf) {
+                    platformGuess = 'PDF Document Container (Uncompressed Transfer)';
+                    platformConfidence = 'Document File';
+                    platformSeverity = 'info';
+                    platformExplanation = 'PDF files preserve internal Info dictionaries, XMP streams, and embedded objects intact when shared over messengers or email.';
+                } else if (hasIntactExif) {
+                    platformGuess = 'Uncompressed Original (Sent as Document / File)';
+                    platformConfidence = 'EXIF Intact';
+                    platformSeverity = 'clean';
+                    platformExplanation = 'Original camera EXIF metadata is completely intact—indicating the photo was transferred uncompressed (e.g., sent as a Document/File in Telegram/WhatsApp, AirDrop, or direct USB/cloud upload).';
+                } else if (isJpeg && exifStripped) {
+                    if (maxDim === 1280) {
+                        platformGuess = 'Compressed by Telegram / WhatsApp (1280px)';
+                        platformConfidence = 'High Match';
+                        platformSeverity = 'detected';
+                        platformExplanation = 'Original EXIF metadata was stripped and dimensions were resized to exactly 1280px max edge—the hallmark compression signature of standard Telegram or WhatsApp photo uploads.';
+                    } else if (maxDim === 1600) {
+                        platformGuess = 'Compressed by WhatsApp / Telegram (1600px)';
+                        platformConfidence = 'High Match';
+                        platformSeverity = 'detected';
+                        platformExplanation = 'Original EXIF metadata was stripped and dimensions match 1600px max edge—characteristic of WhatsApp standard/HD compression or Telegram re-encoding.';
+                    } else if (maxDim === 2048 || maxDim === 2560) {
+                        platformGuess = 'Compressed by Messenger HD Pipeline';
+                        platformConfidence = 'Likely Match';
+                        platformSeverity = 'detected';
+                        platformExplanation = `Re-encoded at ${maxDim}px max dimension with stripped EXIF tags—typical of WhatsApp HD or Facebook Messenger high-resolution compression.`;
+                    } else if (maxDim === 1080 || minDim === 1080) {
+                        platformGuess = 'Instagram / Social Feed Re-encode (1080px)';
+                        platformConfidence = 'Likely Match';
+                        platformSeverity = 'detected';
+                        platformExplanation = '1080px constraint paired with stripped camera metadata and 4:2:0 subsampling aligns with Instagram or social media CDN processing.';
+                    } else if (hasJfifMarker && !hasExifMarker && chromaSubsampling.startsWith('4:2:0')) {
+                        platformGuess = 'Stripped Web / Social Re-compression';
+                        platformConfidence = 'Stripped EXIF';
+                        platformSeverity = 'detected';
+                        platformExplanation = 'EXIF headers were deliberately scrubbed and replaced with a clean JFIF container using 4:2:0 subsampling (common in chat apps & web exporters).';
+                    }
+                } else if (isHeic && exifStripped) {
+                    platformGuess = 'Stripped HEIC / iOS Export';
+                    platformConfidence = 'EXIF Stripped';
+                    platformSeverity = 'info';
+                    platformExplanation = 'Apple HEIC container with camera EXIF tags stripped (e.g., exported with metadata removed or privacy-scrubbed).';
+                } else if (isPng && exifStripped) {
+                    platformGuess = 'Screenshot / Lossless Web Export (Stripped)';
+                    platformConfidence = 'No EXIF';
+                    platformSeverity = 'info';
+                    platformExplanation = 'Lossless PNG container without camera EXIF chunks—typical of OS screenshots, desktop exports, or stripped messaging stickers.';
+                }
+
+                // -----------------------------------------------------------------
+                // 2. Byte-Level Shannon Entropy & Pixel LSB Steganography Check
+                // -----------------------------------------------------------------
+                const freq = new Uint32Array(256);
+                for (let i = 0; i < totalBytes; i++) {
+                    freq[bytes[i]]++;
+                }
+                let shannonEntropy = 0;
+                for (let i = 0; i < 256; i++) {
+                    if (freq[i] > 0) {
+                        const p = freq[i] / totalBytes;
+                        shannonEntropy -= p * Math.log2(p);
+                    }
+                }
+
+                // Scan Least Significant Bits (LSB) of decoded RGB channels via offscreen canvas
+                let lsbOnesRatio = 0.5;
+                let lsbDeviation = 0;
+                let sampledPixels = 0;
+                try {
+                    if (!isPdf && imgEl && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+                        const sampleCanvas = document.createElement('canvas');
+                        const maxSampleDim = 512;
+                        const scale = Math.min(1, maxSampleDim / Math.max(imgEl.naturalWidth, imgEl.naturalHeight));
+                        sampleCanvas.width = Math.max(1, Math.floor(imgEl.naturalWidth * scale));
+                        sampleCanvas.height = Math.max(1, Math.floor(imgEl.naturalHeight * scale));
+                        const sCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+                        sCtx.drawImage(imgEl, 0, 0, sampleCanvas.width, sampleCanvas.height);
+                        const imgData = sCtx.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
+
+                        let onesCount = 0;
+                        let totalBits = 0;
+                        for (let i = 0; i < imgData.length; i += 4) {
+                            onesCount += (imgData[i] & 1) + (imgData[i + 1] & 1) + (imgData[i + 2] & 1);
+                            totalBits += 3;
+                        }
+                        sampledPixels = totalBits / 3;
+                        if (totalBits > 0) {
+                            lsbOnesRatio = onesCount / totalBits;
+                            lsbDeviation = Math.abs(0.5 - lsbOnesRatio);
+                        }
+                    }
+                } catch (lsbErr) {
+                    console.warn('LSB pixel scan note:', lsbErr);
+                }
+
+                // Evaluate combined Entropy + LSB steganography indicators
+                let stegoRisk = 'Normal';
+                let stegoSeverity = 'clean';
+                let stegoExplanation = isPdf
+                    ? 'PDF stream entropy is within expected bounds for mixed text, font, and FlateDecode object streams.'
+                    : 'Byte entropy and pixel LSB distribution fall within expected natural image compression bounds.';
+
+                if (isPng && lsbDeviation < 0.0025 && sampledPixels >= 4096) {
+                    stegoRisk = 'Suspicious LSB Uniformity';
+                    stegoSeverity = 'warning';
+                    stegoExplanation = `Lossless PNG exhibits near-perfect 50/50 LSB bit parity (${(lsbOnesRatio * 100).toFixed(3)}% ones), a classic statistical signature of uniform LSB steganography embedding.`;
+                } else if (shannonEntropy >= 7.985) {
+                    stegoRisk = 'Very High Entropy';
+                    stegoSeverity = 'warning';
+                    stegoExplanation = `Byte entropy is exceptionally close to the 8.00-bit theoretical maximum (${shannonEntropy.toFixed(4)} bits), suggesting dense encrypted/compressed payloads.`;
+                } else if (shannonEntropy >= 7.90) {
+                    stegoRisk = 'High (Compressed)';
+                    stegoSeverity = 'clean';
+                    stegoExplanation = `High entropy (${shannonEntropy.toFixed(3)} bits) is normal for compressed streams${sampledPixels > 0 ? `, with natural LSB variance (${(lsbOnesRatio * 100).toFixed(2)}% 1-bits)` : ''}.`;
+                }
+
+                // -----------------------------------------------------------------
+                // 3. Trailing Bytes & Embedded File Signature Scanner (File Carving)
+                // -----------------------------------------------------------------
+                let eofOffset = totalBytes;
+                let markerName = isHeic ? 'ISOBMFF Box Container' : 'Unknown';
+
+                if (isJpeg) {
+                    markerName = 'JPEG EOI (0xFFD9)';
+                    for (let i = totalBytes - 2; i >= 2; i--) {
+                        if (bytes[i] === 0xFF && bytes[i + 1] === 0xD9) {
+                            eofOffset = i + 2;
+                            break;
+                        }
+                    }
+                } else if (isPng) {
+                    markerName = 'PNG IEND + CRC';
+                    for (let i = 8; i <= totalBytes - 8; i++) {
+                        if (bytes[i] === 0x49 && bytes[i + 1] === 0x45 && bytes[i + 2] === 0x4E && bytes[i + 3] === 0x44) {
+                            eofOffset = i + 8;
+                            break;
+                        }
+                    }
+                } else if (isPdf) {
+                    markerName = 'PDF %%EOF Marker';
+                    const tailWindow = new TextDecoder('latin1').decode(bytes.subarray(Math.max(0, totalBytes - 2048)));
+                    const eofIdx = tailWindow.lastIndexOf('%%EOF');
+                    if (eofIdx !== -1) {
+                        const baseOffset = Math.max(0, totalBytes - 2048) + eofIdx + 5;
+                        let endPos = baseOffset;
+                        while (endPos < totalBytes && (bytes[endPos] === 0x0D || bytes[endPos] === 0x0A || bytes[endPos] === 0x20)) {
+                            endPos++;
+                        }
+                        eofOffset = endPos;
+                    }
+                } else if (isHeic) {
+                    // Walk top-level ISO Base Media File Format boxes (size + 4CC type)
+                    let pos = 0;
+                    const view = new DataView(buffer);
+                    while (pos + 8 <= totalBytes) {
+                        const boxSize = view.getUint32(pos, false);
+                        if (boxSize < 8 || pos + boxSize > totalBytes) break;
+                        pos += boxSize;
+                    }
+                    if (pos > 0) eofOffset = pos;
+                }
+
+                const trailingByteCount = Math.max(0, totalBytes - eofOffset);
+                const carvedSignatures = [];
+
+                // Scan post-EOF region (or embedded offsets > 64 bytes) for magic file headers
+                const magicSignatures = [
+                    { name: 'ZIP / DOCX / APK Archive (PK\\x03\\x04)', sig: [0x50, 0x4B, 0x03, 0x04] },
+                    { name: 'RAR Archive (Rar!)', sig: [0x52, 0x61, 0x72, 0x21] },
+                    { name: '7-Zip Archive (7z)', sig: [0x37, 0x7A, 0xBC, 0xAF] },
+                    { name: 'GZIP Compressed Stream', sig: [0x1F, 0x8B, 0x08] },
+                    { name: 'PDF Document (%PDF)', sig: [0x25, 0x50, 0x44, 0x46] },
+                    { name: 'Windows Executable (MZ / PE)', sig: [0x4D, 0x5A] },
+                    { name: 'Linux Executable (ELF)', sig: [0x7F, 0x45, 0x4C, 0x46] },
+                    { name: 'Embedded PNG Image', sig: [0x89, 0x50, 0x4E, 0x47] }
+                ];
+
+                // Check strictly in trailing bytes first, plus any embedded archives after header
+                const scanStart = trailingByteCount > 0 ? eofOffset : Math.min(totalBytes, 512);
+                for (let pos = scanStart; pos < totalBytes - 4; pos++) {
+                    for (const item of magicSignatures) {
+                        if (isPdf && item.name.startsWith('PDF Document') && pos === 0) continue;
+                        // Avoid false-positive 2-byte 'MZ' matches inside normal image scan unless past EOF
+                        if (item.sig.length < 3 && pos < eofOffset) continue;
+                        let matched = true;
+                        for (let k = 0; k < item.sig.length; k++) {
+                            if (bytes[pos + k] !== item.sig[k]) {
+                                matched = false;
+                                break;
+                            }
+                        }
+                        if (matched) {
+                            const locTag = pos >= eofOffset ? `Post-EOF @ byte ${pos}` : `Embedded @ byte ${pos}`;
+                            const label = `${item.name} [${locTag}]`;
+                            if (!carvedSignatures.includes(label)) {
+                                carvedSignatures.push(label);
+                            }
+                        }
+                    }
+                }
+
+                let eofStatus = 'Clean EOF Boundary';
+                let eofSeverity = 'clean';
+                let eofExplanation = `Exact file size (${totalBytes.toLocaleString()} bytes) matches the ${markerName} termination marker with 0 trailing bytes.`;
+
+                if (trailingByteCount > 0 || carvedSignatures.length > 0) {
+                    eofStatus = carvedSignatures.length > 0 ? 'Hidden File Signature!' : 'Trailing Payload Detected';
+                    eofSeverity = 'critical';
+                    eofExplanation = carvedSignatures.length > 0
+                        ? `Detected ${trailingByteCount.toLocaleString()} trailing bytes and embedded signature(s): ${carvedSignatures.join(', ')}.`
+                        : `Found ${trailingByteCount.toLocaleString()} unexpected bytes appended after ${markerName}. This indicates hidden appended data or polyglot tampering.`;
+                }
+
+                return {
+                    platform: {
+                        guess: platformGuess,
+                        confidence: platformConfidence,
+                        severity: platformSeverity,
+                        explanation: platformExplanation,
+                        subsampling: chromaSubsampling,
+                        quantTables: quantTableCount,
+                        exifStripped
+                    },
+                    stego: {
+                        entropy: shannonEntropy,
+                        lsbOnesRatio,
+                        lsbDeviation,
+                        sampledPixels,
+                        risk: stegoRisk,
+                        severity: stegoSeverity,
+                        explanation: stegoExplanation
+                    },
+                    eof: {
+                        totalBytes,
+                        eofOffset,
+                        trailingByteCount,
+                        markerName,
+                        carvedSignatures,
+                        status: eofStatus,
+                        severity: eofSeverity,
+                        explanation: eofExplanation
+                    }
+                };
+            }
+
+            /**
+             * Renders the Deep Forensic & Steganography Analysis cards
+             * @param {Object} deepResult
+             */
+            function renderDeepForensicSection(deepResult) {
+                const { platform, stego, eof } = deepResult;
+
+                // Overall section badge
+                const hasCritical = eof.severity === 'critical';
+                const hasWarning = stego.severity === 'warning' || platform.severity === 'detected';
+
+                if (hasCritical) {
+                    deepForensicOverallBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40';
+                    deepForensicOverallBadge.textContent = 'Anomalies / Trailing Payload Flagged';
+                } else if (hasWarning) {
+                    deepForensicOverallBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                    deepForensicOverallBadge.textContent = 'Compression / Stego Signals Noted';
+                } else {
+                    deepForensicOverallBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+                    deepForensicOverallBadge.textContent = 'Bitstream & EOF Verified Clean';
+                }
+
+                // 1. Platform / Compression Fingerprint Card
+                platformBadge.textContent = platform.confidence;
+                platformBadge.className = platform.severity === 'detected'
+                    ? 'text-[11px] font-semibold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/40'
+                    : 'text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700';
+                platformTitle.textContent = platform.guess;
+                platformDetail.textContent = platform.explanation;
+                platformTechSpecs.innerHTML = `
+                    <div>Subsampling: <span class="text-slate-200">${platform.subsampling}</span></div>
+                    <div>EXIF Status: <span class="text-slate-200">${platform.exifStripped ? 'Stripped / Absent' : 'Present'}</span> • DQT Tables: <span class="text-slate-200">${platform.quantTables}</span></div>
+                `;
+
+                // 2. Shannon Entropy & LSB Card
+                stegoBadge.textContent = stego.risk;
+                stegoBadge.className = stego.severity === 'warning'
+                    ? 'text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                    : 'text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+                entropyScoreDisplay.textContent = `${stego.entropy.toFixed(4)} / 8.0000 bits`;
+                stegoDetail.textContent = stego.explanation;
+                lsbStatsDisplay.innerHTML = stego.sampledPixels > 0
+                    ? `<div>Pixel LSB 1-Bit Ratio: <span class="text-slate-200">${(stego.lsbOnesRatio * 100).toFixed(3)}%</span> (Δ ${(stego.lsbDeviation * 100).toFixed(3)}%)</div>
+                       <div>Sampled Pixels: <span class="text-slate-200">${stego.sampledPixels.toLocaleString()} px</span></div>`
+                    : `<div>Pixel LSB Scan: <span class="text-slate-400">N/A (Non-raster / native decoder)</span></div>
+                       <div>Stream Entropy: <span class="text-slate-200">${stego.entropy.toFixed(4)} bits/byte</span></div>`;
+
+                // 3. Trailing Bytes & Embedded File Signature Card
+                eofBadge.textContent = eof.status;
+                eofBadge.className = eof.severity === 'critical'
+                    ? 'text-[11px] font-semibold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                    : 'text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+                eofTitle.textContent = eof.trailingByteCount > 0
+                    ? `+${eof.trailingByteCount.toLocaleString()} Trailing Bytes Beyond EOF`
+                    : '0 Trailing Bytes Detected';
+                eofDetail.textContent = eof.explanation;
+                eofByteStats.innerHTML = `
+                    <div>File Size vs EOF: <span class="text-slate-200">${eof.totalBytes.toLocaleString()} B</span> vs <span class="text-slate-200">${eof.eofOffset.toLocaleString()} B</span></div>
+                    <div>Carved Signatures: <span class="${eof.carvedSignatures.length > 0 ? 'text-rose-300 font-semibold' : 'text-slate-200'}">${eof.carvedSignatures.length > 0 ? eof.carvedSignatures.join('; ') : 'None'}</span></div>
+                `;
+            }
+
+            /**
+             * Formats PDF date strings (e.g., D:20250814184219+05'00') into readable text
+             * @param {string} pdfDate
+             * @returns {string|null}
+             */
+            function formatPdfDate(pdfDate) {
+                if (!pdfDate) return null;
+                const clean = String(pdfDate).replace(/^D:/, '').trim();
+                const match = clean.match(/^(\d{4})(\d{2})?(\d{2})?(\d{2})?(\d{2})?(\d{2})?(.*)$/);
+                if (!match) return clean;
+                const [, y, m = '01', d = '01', hh = '00', mm = '00', ss = '00', tz = ''] = match;
+                return `${y}-${m}-${d} ${hh}:${mm}:${ss}${tz ? ' ' + tz.replace(/'/g, '') : ''}`;
+            }
+
+            /**
+             * Decodes PDF literal strings (handling escaped parens/octals) or UTF-16BE hex strings
+             * @param {string} rawToken
+             * @returns {string}
+             */
+            function decodePdfStringValue(rawToken) {
+                if (!rawToken) return '';
+                const trimmed = rawToken.trim();
+                if (trimmed.startsWith('<') && trimmed.endsWith('>')) {
+                    const hex = trimmed.slice(1, -1).replace(/\s+/g, '');
+                    if (hex.toUpperCase().startsWith('FEFF')) {
+                        let out = '';
+                        for (let i = 4; i + 3 < hex.length; i += 4) {
+                            const code = parseInt(hex.slice(i, i + 4), 16);
+                            if (!isNaN(code) && code !== 0) out += String.fromCharCode(code);
+                        }
+                        return out.trim();
+                    }
+                    let ascii = '';
+                    for (let i = 0; i + 1 < hex.length; i += 2) {
+                        const code = parseInt(hex.slice(i, i + 2), 16);
+                        if (!isNaN(code) && code >= 32) ascii += String.fromCharCode(code);
+                    }
+                    return ascii.trim();
+                }
+                if (trimmed.startsWith('(') && trimmed.endsWith(')')) {
+                    return trimmed.slice(1, -1)
+                        .replace(/\\n/g, '\n')
+                        .replace(/\\r/g, '\r')
+                        .replace(/\\t/g, '\t')
+                        .replace(/\\\(/g, '(')
+                        .replace(/\\\)/g, ')')
+                        .replace(/\\\\/g, '\\')
+                        .trim();
+                }
+                return trimmed;
+            }
+
+            /**
+             * Extracts PDF metadata fields (Author, Creator, Producer, CreationDate, ModDate, Title, Subject),
+             * page count, XMP metadata, embedded GPS coordinates/tags, and hidden text strings.
+             * @param {ArrayBuffer} buffer
+             * @returns {Object}
+             */
+            function parsePdfForensics(buffer) {
+                const bytes = new Uint8Array(buffer);
+                const rawText = new TextDecoder('latin1').decode(bytes);
+
+                const extractField = (key) => {
+                    // Match /Key (literal value) or /Key <hex value>
+                    const regex = new RegExp(`\\/${key}\\s*(\\((?:\\\\.|[^\\\\)])*\\)|<[0-9A-Fa-f\\s]+>)`, 'g');
+                    let match;
+                    let found = '';
+                    while ((match = regex.exec(rawText)) !== null) {
+                        const decoded = decodePdfStringValue(match[1]);
+                        if (decoded) found = decoded;
+                    }
+                    return found || null;
+                };
+
+                const author = extractField('Author');
+                const creator = extractField('Creator');
+                const producer = extractField('Producer');
+                const creationDate = formatPdfDate(extractField('CreationDate'));
+                const modDate = formatPdfDate(extractField('ModDate'));
+                const title = extractField('Title');
+                const subject = extractField('Subject');
+                const keywords = extractField('Keywords');
+
+                // Estimate page count via /Type /Page objects
+                const pageMatches = rawText.match(/\/Type\s*\/Page\b(?!s)/g);
+                const pageCount = pageMatches ? pageMatches.length : null;
+
+                // Scan raw PDF bytes for embedded GPS tags or decimal coordinate pairs
+                let latitude = null;
+                let longitude = null;
+                const gpsFindings = [];
+
+                const gpsTagRegex = /(?:GPSLatitude|GPSLongitude|gps:latitude|gps:longitude|geo:lat|geo:long|Coordinates|Location)\s*[:=>\s\(]+([-+]?\d{1,3}\.\d{3,})[,\s;]+([-+]?\d{1,3}\.\d{3,})/gi;
+                let gpsMatch;
+                while ((gpsMatch = gpsTagRegex.exec(rawText)) !== null) {
+                    const lat = parseFloat(gpsMatch[1]);
+                    const lon = parseFloat(gpsMatch[2]);
+                    if (!isNaN(lat) && !isNaN(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+                        if (latitude === null) {
+                            latitude = lat;
+                            longitude = lon;
+                        }
+                        gpsFindings.push(`${gpsMatch[0].trim()}`);
+                    }
+                }
+
+                // Also detect any standalone GPS EXIF/XMP keywords inside embedded images/streams in the PDF
+                const gpsKeywordHits = rawText.match(/(?:GPSLatitude|GPSLongitude|GPSPosition|exif:GPS[A-Za-z]+)[^\r\n<>]{0,80}/g);
+                if (gpsKeywordHits) {
+                    gpsKeywordHits.slice(0, 6).forEach(hit => {
+                        const cleanHit = hit.replace(/[^\x20-\x7E]/g, '').trim();
+                        if (cleanHit && !gpsFindings.includes(cleanHit)) {
+                            gpsFindings.push(cleanHit);
+                        }
+                    });
+                }
+
+                // Collect hidden/interesting raw PDF strings (e.g., Author, Subject, Keywords, /URI links, /JavaScript, /AA, /OpenAction)
+                const hiddenStrings = [];
+                if (title) hiddenStrings.push({ category: 'PDF Title Metadata', severity: 'info', detail: title });
+                if (subject) hiddenStrings.push({ category: 'PDF Subject Metadata', severity: 'info', detail: subject });
+                if (keywords) hiddenStrings.push({ category: 'PDF Keywords Metadata', severity: 'info', detail: keywords });
+                if (gpsFindings.length > 0) {
+                    gpsFindings.forEach(g => hiddenStrings.push({ category: 'Embedded GPS Tag in PDF', severity: 'critical', detail: g }));
+                }
+
+                // Detect embedded URIs / external links
+                const uriRegex = /\/URI\s*\(([^)]+)\)/g;
+                let uriMatch;
+                const seenUris = new Set();
+                while ((uriMatch = uriRegex.exec(rawText)) !== null) {
+                    const uri = uriMatch[1].trim();
+                    if (uri && !seenUris.has(uri) && seenUris.size < 8) {
+                        seenUris.add(uri);
+                        hiddenStrings.push({ category: 'Embedded PDF Hyperlink (/URI)', severity: 'info', detail: uri });
+                    }
+                }
+
+                // Detect active JavaScript or Auto-Action triggers inside PDF
+                if (/\/JavaScript\b|\/JS\b|\/OpenAction\b|\/AA\b/.test(rawText)) {
+                    hiddenStrings.push({
+                        category: 'Active PDF Script / Auto-Action Trigger',
+                        severity: 'critical',
+                        detail: 'Detected /JavaScript, /JS, /OpenAction, or /AA dictionary entries inside raw PDF objects.'
+                    });
+                }
+
+                // Scan for non-stream readable ASCII comments (%...) or hidden text payloads
+                const commentLines = rawText.split(/\r?\n/)
+                    .filter(line => line.startsWith('%') && !line.startsWith('%PDF-') && !line.startsWith('%%EOF') && line.length > 4)
+                    .map(line => line.replace(/[^\x20-\x7E]/g, '').trim())
+                    .filter(line => line.length > 4);
+                if (commentLines.length > 0) {
+                    hiddenStrings.push({
+                        category: 'Raw PDF Header/Stream Comments',
+                        severity: 'warning',
+                        detail: commentLines.slice(0, 6).join('\n')
+                    });
+                }
+
+                return {
+                    isPdf: true,
+                    author,
+                    creator,
+                    producer,
+                    creationDate,
+                    modDate,
+                    title,
+                    subject,
+                    keywords,
+                    pageCount,
+                    latitude,
+                    longitude,
+                    hiddenStrings
+                };
+            }
+
+            /**
+             * Renders the Privacy Risk Banner & Metadata Breakdown Cards for PDF documents
+             * @param {Object} pdfMeta
+             */
+            function renderPdfMetadataReport(pdfMeta) {
+                resolutionLabel.textContent = 'Document Pages';
+                resolutionDisplay.textContent = pdfMeta.pageCount ? `${pdfMeta.pageCount} Page${pdfMeta.pageCount > 1 ? 's' : ''}` : 'PDF Structure';
+                metadataSectionTitle.textContent = 'Extracted PDF Metadata & Privacy Threat Analysis';
+                metadataSectionSubtitle.textContent = 'Detailed breakdown of hidden author, software, timestamp, and geolocation tags inside this PDF.';
+
+                const hasGps = typeof pdfMeta.latitude === 'number' && typeof pdfMeta.longitude === 'number';
+                const hasIdentityOrTool = Boolean(pdfMeta.author || pdfMeta.creator || pdfMeta.producer || pdfMeta.creationDate || pdfMeta.modDate);
+
+                if (hasGps) {
+                    riskBanner.className = 'mb-6 p-4 sm:p-5 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-rose-950/30 border-rose-500/40';
+                    riskIconContainer.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 bg-rose-500/20 text-rose-400 border border-rose-500/30';
+                    riskIconContainer.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+                    riskBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide bg-rose-500/20 text-rose-300 border border-rose-500/40';
+                    riskBadge.textContent = 'High Risk';
+                    riskTitle.textContent = 'Embedded GPS Coordinates & Document Author Metadata Exposed';
+                    riskSummary.textContent = 'This PDF contains embedded geolocation tags alongside author or software fingerprints that expose identity and physical location.';
+                } else if (hasIdentityOrTool) {
+                    riskBanner.className = 'mb-6 p-4 sm:p-5 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-amber-950/30 border-amber-500/40';
+                    riskIconContainer.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 bg-amber-500/20 text-amber-400 border border-amber-500/30';
+                    riskIconContainer.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
+                    riskBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                    riskBadge.textContent = 'Medium Risk';
+                    riskTitle.textContent = 'Hidden PDF Author, Software & Timestamp Metadata Found';
+                    riskSummary.textContent = 'PDF Info dictionaries reveal the document creator’s name/username, authoring application, PDF producer engine, and creation/modification timestamps.';
+                } else {
+                    riskBanner.className = 'mb-6 p-4 sm:p-5 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-emerald-950/30 border-emerald-500/40';
+                    riskIconContainer.className = 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+                    riskIconContainer.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`;
+                    riskBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                    riskBadge.textContent = 'Safe';
+                    riskTitle.textContent = 'No Sensitive PDF Dictionary Metadata Detected';
+                    riskSummary.textContent = 'Standard Author, Creator, Producer, and timestamp metadata fields appear stripped or empty.';
+                }
+
+                const pdfItems = [
+                    {
+                        label: 'Author Identity',
+                        value: pdfMeta.author || 'Not found',
+                        exposed: Boolean(pdfMeta.author),
+                        severity: pdfMeta.author ? 'medium' : 'safe',
+                        threatWhy: 'Often auto-populated from your OS login username, Office license name, or corporate account, directly linking an anonymous PDF back to you.',
+                        icon: `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`
+                    },
+                    {
+                        label: 'Creator Tool',
+                        value: pdfMeta.creator || 'Not found',
+                        exposed: Boolean(pdfMeta.creator),
+                        severity: pdfMeta.creator ? 'medium' : 'safe',
+                        threatWhy: 'Reveals the original application used to draft the document (e.g., Microsoft Word, Adobe InDesign, Scanner firmware).',
+                        icon: `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`
+                    },
+                    {
+                        label: 'Producer Software',
+                        value: pdfMeta.producer || 'Not found',
+                        exposed: Boolean(pdfMeta.producer),
+                        severity: pdfMeta.producer ? 'medium' : 'safe',
+                        threatWhy: 'Identifies the exact PDF conversion library, OS PDF engine, or enterprise printer/scanner model that generated the file.',
+                        icon: `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`
+                    },
+                    {
+                        label: 'Creation Date',
+                        value: pdfMeta.creationDate || 'Not found',
+                        exposed: Boolean(pdfMeta.creationDate),
+                        severity: pdfMeta.creationDate ? 'medium' : 'safe',
+                        threatWhy: 'Exposes the exact timestamp and local timezone offset when the document was initially created.',
+                        icon: `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`
+                    },
+                    {
+                        label: 'Modification Date (ModDate)',
+                        value: pdfMeta.modDate || 'Not found',
+                        exposed: Boolean(pdfMeta.modDate),
+                        severity: pdfMeta.modDate ? 'medium' : 'safe',
+                        threatWhy: 'Reveals if and when a document was later edited or altered after its original creation date.',
+                        icon: `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`
+                    },
+                    {
+                        label: 'Embedded GPS Tags',
+                        value: hasGps ? `${pdfMeta.latitude.toFixed(6)}°, ${pdfMeta.longitude.toFixed(6)}°` : 'Not found',
+                        exposed: hasGps,
+                        severity: hasGps ? 'high' : 'safe',
+                        threatWhy: 'Embedded XMP or image GPS coordinates inside a PDF can expose the physical location where embedded scans or photos were captured.',
+                        icon: `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`
+                    }
+                ];
+
+                metadataCardsGrid.innerHTML = pdfItems.map(item => {
+                    let badgeHtml = '';
+                    let borderClass = 'border-slate-800/90';
+
+                    if (item.severity === 'high') {
+                        borderClass = 'border-rose-500/40 bg-rose-950/10';
+                        badgeHtml = `<span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">Exposed • High Threat</span>`;
+                    } else if (item.severity === 'medium') {
+                        borderClass = 'border-amber-500/30 bg-amber-950/10';
+                        badgeHtml = `<span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">Exposed • Medium Threat</span>`;
+                    } else {
+                        badgeHtml = `<span class="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Clean</span>`;
+                    }
+
+                    return `
+                        <div class="p-4 rounded-xl bg-slate-950/70 border ${borderClass} flex flex-col justify-between space-y-2.5">
+                            <div>
+                                <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <div class="flex items-center space-x-2 text-slate-400">
+                                        ${item.icon}
+                                        <span class="text-xs font-medium uppercase tracking-wider">${item.label}</span>
+                                    </div>
+                                    ${badgeHtml}
+                                </div>
+                                <p class="text-sm sm:text-base font-semibold ${item.exposed ? 'text-slate-100' : 'text-slate-400'} break-words">
+                                    ${item.value}
+                                </p>
+                            </div>
+                            <p class="text-xs text-slate-400/90 leading-relaxed pt-2 border-t border-slate-800/70">
+                                <span class="font-medium text-slate-300">Privacy impact:</span> ${item.threatWhy}
+                            </p>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            /**
+             * Renders the Step 3 Digital Forensics & Hidden Data Extractor UI
+             * @param {Object} params
+             */
+            function renderForensicsModule({ file, fileKind, exifData, pdfMeta, sha256, binaryFindings, resolutionText, deepForensics }) {
+                const data = exifData || {};
+                const latVal = pdfMeta ? pdfMeta.latitude : data.latitude;
+                const lonVal = pdfMeta ? pdfMeta.longitude : data.longitude;
+                const hasGps = typeof latVal === 'number' && typeof lonVal === 'number' &&
+                               !isNaN(latVal) && !isNaN(lonVal);
+
+                // 1. Interactive Location Viewer
+                if (hasGps) {
+                    const lat = latVal.toFixed(6);
+                    const lon = lonVal.toFixed(6);
+                    const osmUrl = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`;
+                    locationCoordsDetail.textContent = `Detected Coordinates: ${lat}°, ${lon}°`;
+                    openMapLink.href = osmUrl;
+                    locationViewerPanel.classList.remove('hidden');
+                } else {
+                    locationViewerPanel.classList.add('hidden');
+                    openMapLink.href = '#';
+                }
+
+                // 3. SHA-256 Digital Fingerprint
+                sha256Display.textContent = sha256;
+
+                // 2. Hidden Payload & String Inspector
+                if (binaryFindings.length === 0) {
+                    binaryScanBadge.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+                    binaryScanBadge.textContent = 'Clean • No Hidden Payloads';
+                    hiddenStringsList.innerHTML = `
+                        <div class="p-3.5 rounded-lg bg-slate-900/70 border border-slate-800 text-xs text-slate-300 flex items-center space-x-2.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+                            </svg>
+                            <span>No malicious hidden payload detected (Standard technical headers filtered).</span>
+                        </div>
+                    `;
+                } else {
+                    const hasCritical = binaryFindings.some(f => f.severity === 'critical');
+                    binaryScanBadge.className = hasCritical
+                        ? 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                        : 'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+                    binaryScanBadge.textContent = `${binaryFindings.length} Hidden Item${binaryFindings.length > 1 ? 's' : ''} Extracted`;
+
+                    hiddenStringsList.innerHTML = binaryFindings.map(item => {
+                        let tagStyle = 'bg-slate-800 text-slate-300 border-slate-700';
+                        let cardBorder = 'border-slate-800';
+                        if (item.severity === 'critical') {
+                            tagStyle = 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+                            cardBorder = 'border-rose-500/40 bg-rose-950/15';
+                        } else if (item.severity === 'warning') {
+                            tagStyle = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+                            cardBorder = 'border-amber-500/30 bg-amber-950/10';
+                        }
+
+                        // Safely escape HTML entities in extracted binary strings
+                        const escapedDetail = item.detail
+                            .replace(/&/g, '&amp;')
+                            .replace(/</g, '&lt;')
+                            .replace(/>/g, '&gt;');
+
+                        return `
+                            <div class="p-3 rounded-lg bg-slate-900/90 border ${cardBorder} space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded border ${tagStyle}">${item.category}</span>
+                                </div>
+                                <pre class="font-mono text-xs text-slate-200 whitespace-pre-wrap break-all leading-relaxed">${escapedDetail}</pre>
+                            </div>
+                        `;
+                    }).join('');
+                }
+
+                // Store structured forensic state for TXT report export
+                let cameraModel = 'Not found';
+                let dateTime = 'Not found';
+                let software = 'Not found';
+
+                if (pdfMeta) {
+                    cameraModel = pdfMeta.author ? `Author: ${pdfMeta.author}` : 'N/A (PDF Document)';
+                    dateTime = pdfMeta.creationDate
+                        ? `${pdfMeta.creationDate}${pdfMeta.modDate ? ` (Modified: ${pdfMeta.modDate})` : ''}`
+                        : (pdfMeta.modDate || 'Not found');
+                    const tools = [pdfMeta.creator, pdfMeta.producer].filter(Boolean);
+                    software = tools.length > 0 ? tools.join(' | ') : 'Not found';
+                } else {
+                    const make = data.Make ? String(data.Make).trim() : '';
+                    const model = data.Model ? String(data.Model).trim() : '';
+                    cameraModel = (make && model)
+                        ? (model.toLowerCase().startsWith(make.toLowerCase()) ? model : `${make} ${model}`)
+                        : (make || model || 'Not found');
+                    const rawDate = data.DateTimeOriginal || data.CreateDate || data.ModifyDate;
+                    dateTime = formatExifDate(rawDate) || 'Not found';
+                    software = data.Software ? String(data.Software).trim() : 'Not found';
+                }
+
+                currentForensicState = {
+                    fileName: file.name,
+                    fileKind: fileKind || 'IMAGE',
+                    fileSize: formatFileSize(file.size),
+                    resolution: resolutionText,
+                    sha256,
+                    cameraModel,
+                    dateTime,
+                    software,
+                    pdfMeta,
+                    gps: hasGps ? `${latVal.toFixed(6)}, ${lonVal.toFixed(6)}` : 'Not found',
+                    osmUrl: hasGps ? `https://www.openstreetmap.org/?mlat=${latVal.toFixed(6)}&mlon=${lonVal.toFixed(6)}#map=16/${latVal.toFixed(6)}/${lonVal.toFixed(6)}` : 'N/A',
+                    findings: binaryFindings,
+                    deepForensics
+                };
+            }
+
+            /**
+             * Validates and renders the uploaded JPG, PNG, HEIC, or PDF file, then extracts metadata
+             * @param {File} file
+             */
+            async function handleFile(file) {
+                hideError();
+
+                if (!file) return;
+
+                // Validate MIME type and file extension for JPG, PNG, HEIC, and PDF
+                const validTypes = ['image/jpeg', 'image/png', 'image/heic', 'image/heif', 'application/pdf'];
+                const validExtensions = /\.(jpe?g|png|heic|heif|pdf)$/i;
+
+                if (!validTypes.includes(file.type) && !validExtensions.test(file.name)) {
+                    showError('Unsupported file type. Please upload a valid JPG, PNG, HEIC, or PDF file.');
+                    return;
+                }
+
+                try {
+                    // Clean up previous Object URL if present
+                    if (currentObjectUrl) {
+                        URL.revokeObjectURL(currentObjectUrl);
+                        currentObjectUrl = null;
+                    }
+
+                    // Determine clean format badge
+                    const lowerName = file.name.toLowerCase();
+                    let ext = 'JPG';
+                    if (file.type === 'application/pdf' || lowerName.endsWith('.pdf')) {
+                        ext = 'PDF';
+                    } else if (file.type === 'image/heic' || file.type === 'image/heif' || lowerName.endsWith('.heic') || lowerName.endsWith('.heif')) {
+                        ext = 'HEIC';
+                    } else if (file.type === 'image/png' || lowerName.endsWith('.png')) {
+                        ext = 'PNG';
+                    }
+
+                    // Populate basic file details
+                    fileNameDisplay.textContent = file.name;
+                    fileSizeDisplay.textContent = formatFileSize(file.size);
+                    fileTypeBadge.textContent = ext;
+
+                    // Switch UI view from dropzone to preview panel
+                    dropZone.classList.add('hidden');
+                    previewSection.classList.remove('hidden');
+
+                    const fileBuffer = await file.arrayBuffer();
+                    const sha256Hash = await computeSha256(fileBuffer);
+
+                    if (ext === 'PDF') {
+                        // Configure preview frame for PDF document
+                        imagePreview.classList.add('hidden');
+                        imagePreview.src = '';
+                        nonImagePreview.classList.remove('hidden');
+                        nonImageLabel.textContent = 'PDF Document Loaded';
+                        nonImageSublabel.textContent = 'Info dictionary, XMP streams & raw objects scanned';
+
+                        const pdfMeta = parsePdfForensics(fileBuffer);
+                        renderPdfMetadataReport(pdfMeta);
+
+                        const genericBinaryFindings = scanBinaryAndHiddenPayloads(fileBuffer, 'application/pdf', null);
+                        const combinedFindings = [...pdfMeta.hiddenStrings, ...genericBinaryFindings];
+
+                        const resolutionText = pdfMeta.pageCount ? `${pdfMeta.pageCount} Page${pdfMeta.pageCount > 1 ? 's' : ''}` : 'PDF Document';
+                        const deepForensics = runDeepForensicAndStegoAnalysis(fileBuffer, null, null, null, null, 'PDF');
+                        renderDeepForensicSection(deepForensics);
+
+                        renderForensicsModule({
+                            file,
+                            fileKind: 'PDF',
+                            exifData: null,
+                            pdfMeta,
+                            sha256: sha256Hash,
+                            binaryFindings: combinedFindings,
+                            resolutionText,
+                            deepForensics
+                        });
+                        return;
+                    }
+
+                    // Image Pipeline (JPG, PNG, HEIC)
+                    resolutionLabel.textContent = 'Image Resolution';
+                    metadataSectionTitle.textContent = 'Extracted EXIF Tags & Privacy Threat Analysis';
+                    metadataSectionSubtitle.textContent = 'Detailed breakdown of hidden information embedded inside this image file.';
+
+                    currentObjectUrl = URL.createObjectURL(file);
+                    imagePreview.src = currentObjectUrl;
+                    imagePreview.classList.remove('hidden');
+                    nonImagePreview.classList.add('hidden');
+
+                    // Wait for image dimensions (note: some non-Safari browsers cannot natively render HEIC raster pixels, so handle graceful fallback)
+                    const dimensions = await new Promise((resolve) => {
+                        if (imagePreview.complete && imagePreview.naturalWidth) {
+                            resolve({ width: imagePreview.naturalWidth, height: imagePreview.naturalHeight });
+                        } else {
+                            imagePreview.onload = () => {
+                                imagePreview.classList.remove('hidden');
+                                nonImagePreview.classList.add('hidden');
+                                resolve({ width: imagePreview.naturalWidth, height: imagePreview.naturalHeight });
+                            };
+                            imagePreview.onerror = () => {
+                                if (ext === 'HEIC') {
+                                    imagePreview.classList.add('hidden');
+                                    nonImagePreview.classList.remove('hidden');
+                                    nonImageLabel.textContent = 'Apple HEIC Image Container';
+                                    nonImageSublabel.textContent = 'EXIF, GPS & ISOBMFF binary boxes extracted directly';
+                                }
+                                resolve({ width: null, height: null });
+                            };
+                        }
+                    });
+
+                    // Parse EXIF & GPS metadata using exifr (supports JPEG, PNG, and Apple HEIC/HEIF)
+                    let parsedExif = null;
+                    if (window.exifr) {
+                        try {
+                            parsedExif = await window.exifr.parse(fileBuffer, {
+                                gps: true,
+                                xmp: true,
+                                iptc: true,
+                                tiff: true,
+                                exif: true,
+                                ihdr: true,
+                                heic: true
+                            });
+                        } catch (exifErr) {
+                            console.warn('EXIF parsing note:', exifErr);
+                        }
+                    }
+
+                    // Fallback GPS extraction from XMP / raw binary tags for Android & iPhone edge cases
+                    const hasPrimaryGps = parsedExif &&
+                        typeof parsedExif.latitude === 'number' && !isNaN(parsedExif.latitude) &&
+                        typeof parsedExif.longitude === 'number' && !isNaN(parsedExif.longitude);
+
+                    if (!hasPrimaryGps) {
+                        const fallbackCoords = extractFallbackGpsFromBytes(fileBuffer);
+                        if (fallbackCoords) {
+                            parsedExif = Object.assign({}, parsedExif || {}, fallbackCoords);
+                        }
+                    }
+
+                    renderMetadataReport(parsedExif, dimensions.width, dimensions.height);
+
+                    const binaryFindings = scanBinaryAndHiddenPayloads(fileBuffer, file.type, parsedExif);
+
+                    const width = (parsedExif && (parsedExif.ExifImageWidth || parsedExif.ImageWidth)) || dimensions.width;
+                    const height = (parsedExif && (parsedExif.ExifImageHeight || parsedExif.ImageHeight)) || dimensions.height;
+                    const resolutionText = (width && height) ? `${width} x ${height} px` : 'Unknown';
+
+                    // Deep Forensic & Steganography Analysis (runs even when EXIF is empty)
+                    const deepForensics = runDeepForensicAndStegoAnalysis(fileBuffer, imagePreview, parsedExif, width, height, ext);
+                    renderDeepForensicSection(deepForensics);
+
+                    renderForensicsModule({
+                        file,
+                        fileKind: ext,
+                        exifData: parsedExif,
+                        pdfMeta: null,
+                        sha256: sha256Hash,
+                        binaryFindings,
+                        resolutionText,
+                        deepForensics
+                    });
+                } catch (err) {
+                    console.error('Error reading file:', err);
+                    showError('Unable to preview or scan this file. Please try another JPG, PNG, HEIC, or PDF.');
+                }
+            }
+
+            /**
+             * Resets the UI back to the initial upload state
+             */
+            function resetUpload() {
+                hideError();
+                fileInput.value = '';
+                if (currentObjectUrl) {
+                    URL.revokeObjectURL(currentObjectUrl);
+                    currentObjectUrl = null;
+                }
+                currentForensicState = null;
+                imagePreview.src = '';
+                imagePreview.classList.remove('hidden');
+                nonImagePreview.classList.add('hidden');
+                metadataCardsGrid.innerHTML = '';
+                hiddenStringsList.innerHTML = '';
+                locationViewerPanel.classList.add('hidden');
+                previewSection.classList.add('hidden');
+                dropZone.classList.remove('hidden');
+            }
+
+            // Copy SHA-256 Hash to Clipboard (using execCommand fallback for iframe compatibility)
+            copyHashBtn.addEventListener('click', () => {
+                const hashText = sha256Display.textContent.trim();
+                if (!hashText || hashText.startsWith('Calculating')) return;
+
+                const tempTextarea = document.createElement('textarea');
+                tempTextarea.value = hashText;
+                tempTextarea.style.position = 'fixed';
+                tempTextarea.style.opacity = '0';
+                document.body.appendChild(tempTextarea);
+                tempTextarea.select();
+                try {
+                    document.execCommand('copy');
+                    copyHashText.textContent = 'Copied!';
+                    setTimeout(() => {
+                        copyHashText.textContent = 'Copy Hash';
+                    }, 2000);
+                } catch (err) {
+                    console.warn('Copy failed:', err);
+                } finally {
+                    document.body.removeChild(tempTextarea);
+                }
+            });
+
+            // 4. Generate & Download Structured Forensic Evidence Report (.TXT)
+            downloadReportBtn.addEventListener('click', () => {
+                if (!currentForensicState) return;
+
+                const s = currentForensicState;
+                const timestamp = new Date().toISOString();
+
+                const findingsBlock = s.findings.length > 0
+                    ? s.findings.map((f, idx) => `  [${idx + 1}] ${f.category} (${f.severity.toUpperCase()})\n      Payload: ${f.detail}`).join('\n\n')
+                    : '  No malicious hidden payload detected (Standard technical headers filtered).';
+
+                const section2Block = s.pdfMeta ? [
+                    '--- 2. PDF DOCUMENT METADATA ---------------------------------------',
+                    `Author Identity    : ${s.pdfMeta.author || 'Not found'}`,
+                    `Creator Tool       : ${s.pdfMeta.creator || 'Not found'}`,
+                    `Producer Software  : ${s.pdfMeta.producer || 'Not found'}`,
+                    `Creation Date      : ${s.pdfMeta.creationDate || 'Not found'}`,
+                    `Modification Date  : ${s.pdfMeta.modDate || 'Not found'}`,
+                    `Page Count         : ${s.pdfMeta.pageCount || 'Unknown'}`
+                ].join('\n') : [
+                    '--- 2. DEVICE & CAPTURE METADATA (EXIF) ----------------------------',
+                    `Camera Make/Model  : ${s.cameraModel}`,
+                    `Date / Time Taken  : ${s.dateTime}`,
+                    `Software Used      : ${s.software}`
+                ].join('\n');
+
+                const reportContent = [
+                    '====================================================================',
+                    '                 DIGITAL FORENSIC EVIDENCE REPORT                   ',
+                    '====================================================================',
+                    `Generated (UTC)    : ${timestamp}`,
+                    `Analyzer Tool      : Privacy Metadata Scrubber - Forensics Module`,
+                    '',
+                    '--- 1. FILE IDENTIFICATION & CRYPTOGRAPHIC INTEGRITY ---------------',
+                    `File Name          : ${s.fileName}`,
+                    `File Format        : ${s.fileKind}`,
+                    `File Size          : ${s.fileSize}`,
+                    `Dimensions / Pages : ${s.resolution}`,
+                    `SHA-256 Hash       : ${s.sha256}`,
+                    '',
+                    section2Block,
+                    '',
+                    '--- 3. GEOLOCATION INTELLIGENCE ------------------------------------',
+                    `GPS Coordinates    : ${s.gps}`,
+                    `OpenStreetMap Link : ${s.osmUrl}`,
+                    '',
+                    '--- 4. HIDDEN PAYLOADS & BINARY ANOMALIES --------------------------',
+                    findingsBlock,
+                    '',
+                    '--- 5. DEEP FORENSIC & STEGANOGRAPHY ANALYSIS ----------------------',
+                    ...(s.deepForensics ? [
+                        `Compression Profile : ${s.deepForensics.platform.guess} (${s.deepForensics.platform.confidence})`,
+                        `Subsampling / EXIF  : ${s.deepForensics.platform.subsampling} | EXIF Stripped: ${s.deepForensics.platform.exifStripped ? 'Yes' : 'No'}`,
+                        `Shannon Entropy     : ${s.deepForensics.stego.entropy.toFixed(4)} / 8.0000 bits (${s.deepForensics.stego.risk})`,
+                        `Pixel LSB Ratio     : ${s.deepForensics.stego.sampledPixels > 0 ? `${(s.deepForensics.stego.lsbOnesRatio * 100).toFixed(3)}% 1-bits (${s.deepForensics.stego.sampledPixels.toLocaleString()} px sampled)` : 'N/A'}`,
+                        `EOF Boundary Check  : ${s.deepForensics.eof.status} (Total: ${s.deepForensics.eof.totalBytes} B, EOF: ${s.deepForensics.eof.eofOffset} B, Trailing: ${s.deepForensics.eof.trailingByteCount} B)`,
+                        `Carved Signatures   : ${s.deepForensics.eof.carvedSignatures.length > 0 ? s.deepForensics.eof.carvedSignatures.join('; ') : 'None'}`
+                    ] : ['Deep scan metrics unavailable.']),
+                    '',
+                    '====================================================================',
+                    '                         END OF REPORT                              ',
+                    '===================================================================='
+                ].join('\n');
+
+                const blob = new Blob([reportContent], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                const safeBaseName = s.fileName.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_');
+                a.href = url;
+                a.download = `Forensic_Report_${safeBaseName}.txt`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            });
+
+            // Demo Photo button handler (stopPropagation so it doesn't trigger fileInput click)
+            demoPhotoBtn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                demoPhotoBtn.disabled = true;
+                const originalHtml = demoPhotoBtn.innerHTML;
+                demoPhotoBtn.innerHTML = `<span>Generating Demo Photo...</span>`;
+                try {
+                    const demoFile = await createDemoPhotoWithExif();
+                    await handleFile(demoFile);
+                } catch (err) {
+                    console.error('Failed to generate demo photo:', err);
+                    showError('Could not generate the demo photo. Please try uploading an image manually.');
+                } finally {
+                    demoPhotoBtn.disabled = false;
+                    demoPhotoBtn.innerHTML = originalHtml;
+                }
+            });
+
+            // Click & Keyboard accessibility triggers for the Drop Zone
+            dropZone.addEventListener('click', () => fileInput.click());
+            dropZone.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    fileInput.click();
+                }
+            });
+
+            // Standard file input change handler
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files.length > 0) {
+                    handleFile(e.target.files[0]);
+                }
+            });
+
+            // Drag & Drop event listeners
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.classList.add('border-emerald-400', 'bg-slate-900/90', 'scale-[1.01]');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.classList.remove('border-emerald-400', 'bg-slate-900/90', 'scale-[1.01]');
+                });
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                const droppedFiles = e.dataTransfer?.files;
+                if (droppedFiles && droppedFiles.length > 0) {
+                    handleFile(droppedFiles[0]);
+                }
+            });
+
+            // Reset and Error Dismissal controls
+            resetBtn.addEventListener('click', resetUpload);
+            dismissErrorBtn.addEventListener('click', hideError);
+        });
+    </script>
+</body>
+</html>
